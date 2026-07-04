@@ -118,10 +118,10 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <span className="text-sm font-bold" style={{ color: '#1A2D23' }}>الصافي</span>
                             <span className="text-base font-bold" style={{ color: '#2E5A44' }}>{order.net_total}</span>
                         </div>
-                        {localStorage.getItem('show_benefits_pos') === 'true' && order.profit !== undefined && (
+                        {order.profit !== undefined && (
                             <div className="border-t border-dashed border-[#EAE8E2] pt-2 mt-2 flex justify-between">
                                 <span style={{ color: '#2E5A44', fontWeight: 'bold' }}>أرباح الطلب (الفوائد)</span>
-                                <span className="font-bold font-serif" style={{ color: '#2E5A44' }}>{parseFloat(order.profit).toFixed(2)} ج.م</span>
+                                <span className="font-bold font-serif" style={{ color: '#2E5A44' }}>{parseFloat(order.profit || 0).toFixed(2)} ج.م</span>
                             </div>
                         )}
                     </div>

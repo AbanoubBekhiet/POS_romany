@@ -53,11 +53,13 @@ class AuthController extends Controller
         }
 
         $request->validate([
-            'store_name' => 'required|string|max:100',
-            'phone'      => 'required|string|max:20',
-            'name'       => 'required|string|max:100',
-            'email'      => 'required|string|email|max:150|unique:users',
-            'password'   => 'required|string|min:6|confirmed',
+            'store_name'   => 'required|string|max:100',
+            'phone'        => 'required|string|max:20',
+            'phone2'       => 'nullable|string|max:20',
+            'receipt_logo' => 'nullable|image|mimes:png,jpg,jpeg,gif,svg|max:2048',
+            'name'         => 'required|string|max:100',
+            'email'        => 'required|string|email|max:150|unique:users',
+            'password'     => 'required|string|min:6|confirmed',
         ]);
 
         // Create Admin User
@@ -71,6 +73,14 @@ class AuthController extends Controller
         // Store business info in settings table
         Setting::set('receipt_name', $request->store_name);
         Setting::set('phone1', $request->phone);
+        if ($request->phone2) {
+            Setting::set('phone2', $request->phone2);
+        }
+
+        if ($request->hasFile('receipt_logo')) {
+            $path = $request->file('receipt_logo')->store('settings', 'public');
+            Setting::set('receipt_logo', $path);
+        }
 
         // Authenticate the user
         Auth::login($user);

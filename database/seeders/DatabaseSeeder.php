@@ -18,12 +18,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
 
-        User::create([
-            'name' => 'abanoub',
-            'email' => 'abanwbbekhiet@gmail.com',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
-        ]);
         $this->call(CategorySeeder::class);
         $this->call(ProductSeeder::class);
     }

@@ -71,7 +71,19 @@ class OrdersController extends Controller
         }
 
         try {
-            $order->update(['discount' => $request->discount]);
+            $order->load(['products', 'returns']);
+            $newProfit = 0;
+            foreach ($order->products as $p) {
+                $returnedQty = $order->returns->where('product_id', $p->id)->sum('quantity');
+                $netQty = max(0, $p->pivot->quantity - $returnedQty);
+                $newProfit += ($p->pivot->price - floatval($p->cost_price)) * $netQty;
+            }
+            $newProfit -= floatval($request->discount);
+
+            $order->update([
+                'discount' => $request->discount,
+                'profit'   => $newProfit,
+            ]);
             session()->flash('success', 'تم تطبيق الخصم بنجاح.');
         } catch (\Exception $e) {
             Log::error("Failed to apply discount on order {$id}: " . $e->getMessage());

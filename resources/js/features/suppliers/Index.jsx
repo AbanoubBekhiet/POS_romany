@@ -5,7 +5,7 @@ import { SearchInput, Badge } from '../../shared/components'
 import {
     Plus, Phone, MapPin, Trash2, Edit2, X,
     Package, Check, AlertCircle,
-    ShoppingCart, Minus
+    ShoppingCart, Minus, Eye
 } from 'lucide-react'
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -39,9 +39,9 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
     const updateItem = (idx, field, value) => {
         const next = [...items]
         next[idx] = { ...next[idx], [field]: value }
-        if (field === 'product_id' && value && !next[idx].price) {
+        if (field === 'product_id' && value) {
             const prod = products.find(p => p.id === parseInt(value))
-            if (prod) next[idx].price = prod.price
+            if (prod) next[idx].price = prod.cost_price ?? prod.price ?? ''
         }
         setItems(next)
     }
@@ -384,6 +384,10 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
 
                                         {/* Actions */}
                                         <div className="flex items-center gap-2 sm:self-start">
+                                            <button onClick={() => router.visit(`/suppliers/${sup.id}/orders`)} title="عرض الطلبات الواردة"
+                                                className="p-2 rounded-lg bg-[#EEF4F1] text-[#2E5A44] hover:bg-[#ADCBBB] transition-colors">
+                                                <Eye className="w-4 h-4" />
+                                            </button>
                                             <button onClick={() => setOrderTarget(sup)} title="تسجيل طلب وارد"
                                                 className="p-2 rounded-lg hover:bg-[#EEF4F1] text-[#2E5A44] transition-colors">
                                                 <ShoppingCart className="w-4 h-4" />

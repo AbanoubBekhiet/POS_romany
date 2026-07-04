@@ -134,7 +134,8 @@ class StatisticsController extends Controller
 
     private function profitInRange($from, $to): float
     {
-        return (float) DB::table('products_orders')
+        // Base profit from all sold quantities
+        $grossProfit = (float) DB::table('products_orders')
             ->join('orders', 'orders.id', '=', 'products_orders.order_id')
             ->join('products', 'products.id', '=', 'products_orders.product_id')
             ->whereBetween('orders.created_at', [
@@ -143,6 +144,23 @@ class StatisticsController extends Controller
             ])
             ->selectRaw('SUM((products_orders.price - products.cost_price) * products_orders.quantity) as p')
             ->value('p');
+
+        // Subtract profit from returned items in the same date range
+        $returnedProfit = (float) DB::table('order_returns')
+            ->join('orders', 'orders.id', '=', 'order_returns.order_id')
+            ->join('products_orders', function ($join) {
+                $join->on('products_orders.order_id', '=', 'order_returns.order_id')
+                     ->on('products_orders.product_id', '=', 'order_returns.product_id');
+            })
+            ->join('products', 'products.id', '=', 'order_returns.product_id')
+            ->whereBetween('orders.created_at', [
+                \Carbon\Carbon::parse($from)->startOfDay(),
+                \Carbon\Carbon::parse($to)->endOfDay(),
+            ])
+            ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')
+            ->value('rp');
+
+        return $grossProfit - $returnedProfit;
     }
 
     private function fmt(float $value): string

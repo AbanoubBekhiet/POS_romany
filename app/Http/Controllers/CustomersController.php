@@ -160,6 +160,103 @@ class CustomersController extends Controller
         return redirect()->route('customers');
     }
 
+    public function customerOrders(Request $request, $id)
+    {
+        $user = User::with('profile')->findOrFail($id);
+
+        $paginator = \App\Models\Order::with(['products', 'returns'])
+            ->where('user_id', $id)
+            ->latest()
+            ->simplePaginate(15);
+
+        $orders = collect($paginator->items())->map(function ($order) {
+            $returnedMap = $order->returns->groupBy('product_id')->map(fn($r) => $r->sum('quantity'));
+            return [
+                'id'            => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'raw_id'        => $order->id,
+                'items'         => $order->products->count(),
+                'total'         => number_format(floatval($order->total_price), 2) . ' ج.م',
+                'discount'      => floatval($order->discount ?? 0),
+                'net_total'     => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
+                'return_status' => $order->return_status,
+                'profit'        => floatval($order->profit ?? 0),
+                'date'          => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'products'      => $order->products->map(function ($product) use ($returnedMap) {
+                    $orderedQty  = $product->pivot->quantity;
+                    $returnedQty = $returnedMap->get($product->id, 0);
+                    return [
+                        'id'           => $product->id,
+                        'name'         => $product->name,
+                        'unit'         => $product->unit ?? '',
+                        'quantity'     => $orderedQty,
+                        'price'        => floatval($product->pivot->price),
+                        'total_price'  => floatval($product->pivot->total_price),
+                        'returned_qty' => $returnedQty,
+                        'available_qty'=> max(0, $orderedQty - $returnedQty),
+                    ];
+                })->values()->toArray(),
+                'returns'       => $order->returns->map(fn($r) => [
+                    'product_name'  => $r->product?->name ?? '—',
+                    'quantity'      => $r->quantity,
+                    'refund_amount' => floatval($r->refund_amount),
+                    'reason'        => $r->reason,
+                    'date'          => $r->created_at?->format('d M Y'),
+                ])->values()->toArray(),
+            ];
+        });
+
+        // Statistics for this customer
+        $totalSales    = \App\Models\Order::where('user_id', $id)
+            ->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s') ?? 0;
+        $totalDiscount = \App\Models\Order::where('user_id', $id)
+            ->selectRaw('SUM(COALESCE(discount,0)) as d')->value('d') ?? 0;
+        $ordersCount   = \App\Models\Order::where('user_id', $id)->count();
+
+        // Profit = sum of (price - cost) * qty for each order item minus returned quantities
+        $grossProfit = (float) \Illuminate\Support\Facades\DB::table('products_orders')
+            ->join('orders', 'orders.id', '=', 'products_orders.order_id')
+            ->join('products', 'products.id', '=', 'products_orders.product_id')
+            ->where('orders.user_id', $id)
+            ->selectRaw('SUM((products_orders.price - products.cost_price) * products_orders.quantity) as p')
+            ->value('p');
+
+        $returnedProfit = (float) \Illuminate\Support\Facades\DB::table('order_returns')
+            ->join('orders', 'orders.id', '=', 'order_returns.order_id')
+            ->join('products_orders', function ($join) {
+                $join->on('products_orders.order_id', '=', 'order_returns.order_id')
+                     ->on('products_orders.product_id', '=', 'order_returns.product_id');
+            })
+            ->join('products', 'products.id', '=', 'order_returns.product_id')
+            ->where('orders.user_id', $id)
+            ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')
+            ->value('rp');
+
+        $totalProfit = $grossProfit - $returnedProfit;
+
+        $stats = [
+            'orders_count'   => $ordersCount,
+            'total_sales'    => number_format((float)$totalSales, 2) . ' ج.م',
+            'total_discount' => number_format((float)$totalDiscount, 2) . ' ج.م',
+            'total_profit'   => number_format($totalProfit, 2) . ' ج.م',
+        ];
+
+        return Inertia::render('customers/CustomerOrders', [
+            'customer' => [
+                'id'       => $user->id,
+                'name'     => $user->name,
+                'phone'    => $user->profile?->phone_number ?? '—',
+                'address'  => $user->profile?->address ?? '—',
+                'shop_name'=> $user->profile?->shop_name ?? '—',
+            ],
+            'orders' => [
+                'data'         => $orders,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'stats' => $stats,
+        ]);
+    }
+
     public function import(Request $request)
     {
         $request->validate([

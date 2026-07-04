@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput, Button, Badge } from '../../shared/components'
-import { Plus, Mail, Phone, MapPin, Store, Tag, X, Edit2, Trash2, UploadCloud, Info } from 'lucide-react'
+import { Plus, Mail, Phone, MapPin, Store, Tag, X, Edit2, Trash2, UploadCloud, Info, Eye } from 'lucide-react'
 
 export default function CustomersIndex({ customers = { data: [], current_page: 1, next_page: null }, filters = {} }) {
     const { flash } = usePage().props
@@ -296,6 +296,13 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
 
                                     {/* Action Buttons */}
                                     <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FAF9F6]">
+                                        <button
+                                            onClick={() => router.visit(`/customers/${customer.id}/orders`)}
+                                            className="p-2 rounded-xl bg-[#EEF4F1] text-[#2E5A44] hover:bg-[#ADCBBB] transition-all flex items-center justify-center"
+                                            title="عرض الطلبات"
+                                        >
+                                            <Eye className="w-4 h-4" />
+                                        </button>
                                         <button
                                             onClick={() => openEditModal(customer)}
                                             className="p-2 rounded-xl bg-[#FAF9F6] text-[#7C7870] hover:text-[#2E5A44] transition-all hover:bg-[#EEF4F1] flex items-center justify-center"

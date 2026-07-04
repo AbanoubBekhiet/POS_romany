@@ -39,14 +39,15 @@ class SuppliersController extends Controller
             'total_purchased'       => number_format($s->received_orders_sum_total_price ?? 0, 2),
         ]);
 
-        $products = Product::select('id', 'name', 'stock', 'price')
+        $products = Product::select('id', 'name', 'stock', 'price', 'cost_price')
             ->orderBy('name')
             ->get()
             ->map(fn($p) => [
-                'id'    => $p->id,
-                'name'  => $p->name,
-                'stock' => $p->stock,
-                'price' => floatval($p->price),
+                'id'         => $p->id,
+                'name'       => $p->name,
+                'stock'      => $p->stock,
+                'price'      => floatval($p->price),
+                'cost_price' => floatval($p->cost_price ?? 0),
             ]);
 
         return Inertia::render('suppliers/Index', [
@@ -95,6 +96,61 @@ class SuppliersController extends Controller
     }
 
     // ── Received Orders ──────────────────────────────────────────────────────
+
+    public function supplierOrdersPage(Request $request, Supplier $supplier)
+    {
+        $paginator = $supplier->receivedOrders()
+            ->with('items.product')
+            ->latest()
+            ->simplePaginate(15);
+
+        $orders = collect($paginator->items())->map(fn($o) => [
+            'id'          => $o->id,
+            'total_price' => floatval($o->total_price),
+            'notes'       => $o->notes,
+            'created_at'  => $o->created_at->translatedFormat('d M Y'),
+            'items'       => $o->items->map(fn($item) => [
+                'id'           => $item->id,
+                'product_id'   => $item->product_id,
+                'product_name' => $item->product->name ?? '—',
+                'quantity'     => $item->quantity,
+                'price'        => floatval($item->price),
+                'total_price'  => floatval($item->total_price),
+            ]),
+        ]);
+
+        // Statistics for this supplier
+        $ordersCount   = $supplier->receivedOrders()->count();
+        $totalSpent    = $supplier->receivedOrders()->sum('total_price');
+        $totalItems    = DB::table('received_order_items')
+            ->join('received_orders', 'received_orders.id', '=', 'received_order_items.received_order_id')
+            ->where('received_orders.supplier_id', $supplier->id)
+            ->sum('received_order_items.quantity');
+        $avgOrderValue = $ordersCount > 0 ? $totalSpent / $ordersCount : 0;
+
+        $stats = [
+            'orders_count'    => $ordersCount,
+            'total_spent'     => number_format(floatval($totalSpent), 2) . ' ج.م',
+            'total_items'     => (int) $totalItems,
+            'avg_order_value' => number_format($avgOrderValue, 2) . ' ج.م',
+        ];
+
+        return \Inertia\Inertia::render('suppliers/SupplierOrders', [
+            'supplier' => [
+                'id'           => $supplier->id,
+                'name'         => $supplier->name,
+                'contact_name' => $supplier->contact_name ?? '—',
+                'phone'        => $supplier->phone ?? '—',
+                'address'      => $supplier->address ?? '—',
+            ],
+            'orders' => [
+                'data'         => $orders,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'stats' => $stats,
+        ]);
+    }
 
     public function receivedOrders(Supplier $supplier)
     {
@@ -154,6 +210,7 @@ class SuppliersController extends Controller
 
                 $product = Product::find($item['product_id']);
                 $product->increment('stock', $item['quantity']);
+                $product->update(['cost_price' => $item['price']]);
                 if ($product->price < $item['price']) {
                     $product->update(['price' => $item['price']]);
                 }
