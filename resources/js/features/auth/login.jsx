@@ -12,20 +12,6 @@ export default function Login() {
         post('/auth/login')
     }
 
-    const appendPin = (num) => {
-        if (data.password.length < 8) {
-            setData('password', data.password + num)
-        }
-    }
-
-    const clearPin = () => {
-        setData('password', '')
-    }
-
-    const backspacePin = () => {
-        setData('password', data.password.slice(0, -1))
-    }
-
     return (
         <div
             className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6"
@@ -120,65 +106,6 @@ export default function Login() {
                                 نسيت كلمة المرور؟
                             </Link>
                         </div>
-                    </div>
-
-                    {/* PIN Pad (Optional / Quick Access) */}
-                    <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-                            <button
-                                key={num}
-                                type="button"
-                                onClick={() => appendPin(num)}
-                                className="h-12 rounded-xl text-lg font-bold transition-all duration-150 active:scale-95"
-                                style={{
-                                    backgroundColor: '#F4F3EF',
-                                    border: '1px solid #E2E0DA',
-                                    color: '#3C3A33',
-                                }}
-                                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#EAE8E2')}
-                                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#F4F3EF')}
-                            >
-                                {num}
-                            </button>
-                        ))}
-                        <button
-                            type="button"
-                            onClick={clearPin}
-                            className="h-12 rounded-xl text-xs font-bold transition-all duration-150 active:scale-95"
-                            style={{
-                                backgroundColor: '#EAE8E2',
-                                border: '1px solid #D6D4CE',
-                                color: '#922B21',
-                            }}
-                        >
-                            تفريغ
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => appendPin(0)}
-                            className="h-12 rounded-xl text-lg font-bold transition-all duration-150 active:scale-95"
-                            style={{
-                                backgroundColor: '#F4F3EF',
-                                border: '1px solid #E2E0DA',
-                                color: '#3C3A33',
-                            }}
-                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#EAE8E2')}
-                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#F4F3EF')}
-                        >
-                            0
-                        </button>
-                        <button
-                            type="button"
-                            onClick={backspacePin}
-                            className="h-12 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-95"
-                            style={{
-                                backgroundColor: '#EAE8E2',
-                                border: '1px solid #D6D4CE',
-                                color: '#5C5950',
-                            }}
-                        >
-                            <ArrowLeft className="w-5 h-5" />
-                        </button>
                     </div>
 
                     {/* Submit Button */}

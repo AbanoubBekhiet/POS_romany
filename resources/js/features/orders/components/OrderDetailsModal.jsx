@@ -1,13 +1,16 @@
 import { X, Printer, Package, RotateCcw, Tag } from 'lucide-react'
+import { usePage } from '@inertiajs/react'
 
 export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn }) {
+    const { appSettings } = usePage().props
+
     const handlePrint = () => {
-        const printContent = buildPrintHTML(order)
-        const w = window.open('', '_blank', 'width=400,height=600')
+        const printContent = buildPrintHTML(order, appSettings)
+        const w = window.open('', '_blank', 'width=800,height=700')
         w.document.write(printContent)
         w.document.close()
         w.focus()
-        setTimeout(() => { w.print(); w.close() }, 300)
+        setTimeout(() => { w.print(); w.close() }, 400)
     }
 
     return (
@@ -40,6 +43,12 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <span style={{ color: '#9A978F' }}>التاريخ</span>
                             <span className="font-semibold" style={{ color: '#5C5950' }}>{order.date}</span>
                         </div>
+                        {order.customer_phone && (
+                            <div className="flex justify-between text-sm">
+                                <span style={{ color: '#9A978F' }}>هاتف العميل</span>
+                                <span className="font-semibold" style={{ color: '#5C5950' }}>{order.customer_phone}</span>
+                            </div>
+                        )}
                         {order.return_status && (
                             <div className="flex justify-between text-sm">
                                 <span style={{ color: '#9A978F' }}>المرتجع</span>
@@ -61,7 +70,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                         <div>
                                             <p className="text-sm font-bold" style={{ color: '#1A2D23' }}>{p.name}</p>
                                             <p className="text-xs" style={{ color: '#9A978F' }}>
-                                                {p.quantity} × {p.price.toFixed(2)} ج.م
+                                                {p.quantity} {p.unit || ''} × {p.price.toFixed(2)} ج.م
                                                 {p.returned_qty > 0 && <span className="text-amber-600 mr-1">· مُرجع: {p.returned_qty}</span>}
                                             </p>
                                         </div>
@@ -109,6 +118,12 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <span className="text-sm font-bold" style={{ color: '#1A2D23' }}>الصافي</span>
                             <span className="text-base font-bold" style={{ color: '#2E5A44' }}>{order.net_total}</span>
                         </div>
+                        {localStorage.getItem('show_benefits_pos') === 'true' && order.profit !== undefined && (
+                            <div className="border-t border-dashed border-[#EAE8E2] pt-2 mt-2 flex justify-between">
+                                <span style={{ color: '#2E5A44', fontWeight: 'bold' }}>أرباح الطلب (الفوائد)</span>
+                                <span className="font-bold font-serif" style={{ color: '#2E5A44' }}>{parseFloat(order.profit).toFixed(2)} ج.م</span>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -135,31 +150,142 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
     )
 }
 
-function buildPrintHTML(order) {
-    const rows = (order.products || []).map(p => `
-        <tr>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee">${p.name}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:center">${p.quantity}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:left">${p.price.toFixed(2)}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:left">${p.total_price.toFixed(2)}</td>
-        </tr>`).join('')
+export function buildPrintHTML(order, appSettings = {}) {
+    const {
+        receipt_name     = '',
+        receipt_logo_url = null,
+        receipt_size     = 'A4',
+        phone1           = '',
+        phone2           = '',
+    } = appSettings || {};
 
-    return `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>طباعة الطلب</title>
-    <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:13px;padding:20px;color:#111}
-    h2{text-align:center;margin-bottom:4px;font-size:16px}p.sub{text-align:center;color:#666;margin-bottom:14px;font-size:11px}
-    table{width:100%;border-collapse:collapse}th{background:#f5f5f5;padding:6px 4px;text-align:right;font-size:11px}
-    .totals{margin-top:12px;border-top:1.5px solid #111;padding-top:8px}
-    .totals div{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px}
-    .totals .net{font-weight:bold;font-size:14px;margin-top:6px;border-top:1px solid #ccc;padding-top:6px}</style>
+    const id = order.id || order.order_number || '';
+    const date = order.date || '';
+    const customer = order.customer || order.customer_name || 'عميل نقدي';
+    const address = order.customer_address || '';
+    const customerPhone = order.customer_phone || order.customer_phone_number || '';
+    const products = order.products || order.items || [];
+    const total = parseFloat(order.total || order.total_price || 0);
+    const discount = parseFloat(order.discount || 0);
+    const net_total = parseFloat(order.net_total || order.total_price || 0);
+
+    const logoHtml = receipt_logo_url
+        ? `<img src="${receipt_logo_url}" alt="logo" />`
+        : '';
+
+    const rows = products.map(p => {
+        const qty = parseFloat(p.quantity || 0);
+        const price = parseFloat(p.price || 0);
+        const totalPrice = parseFloat(p.total_price || (qty * price));
+        const unitLabel = p.unit ? ` ${p.unit}` : '';
+        return `
+        <tr>
+            <td style="text-align:right">${p.name}</td>
+            <td>${qty}${unitLabel}</td>
+            <td>${price.toFixed(2)}</td>
+            <td>${totalPrice.toFixed(2)}</td>
+        </tr>`;
+    }).join('');
+
+    const totalUnits = products.reduce((sum, p) => sum + parseFloat(p.quantity || 0), 0);
+    const pageSize = receipt_size === 'A5' ? 'A5' : 'A4';
+
+    return `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>فاتورة طباعة</title>
+    <style>
+        @page { size: ${pageSize}; margin: 12mm; }
+        * { margin:0; padding:0; box-sizing:border-box }
+        body { font-family: Arial, 'Noto Sans Arabic', sans-serif; font-size:13px; color:#111; padding: 10px; }
+        .print-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #222;
+        }
+        .header-right {
+            text-align: right;
+        }
+        .header-right h1 {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1A2D23;
+            margin-bottom: 6px;
+        }
+        .header-right .sub-type {
+            font-size: 12px;
+            color: #555;
+            margin-bottom: 12px;
+        }
+        .meta-info {
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .header-left {
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+        .header-left img {
+            max-height: 75px;
+            max-width: 150px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+        .header-left .phones {
+            font-size: 12px;
+            color: #333;
+            font-weight: bold;
+            line-height: 1.4;
+            text-align: left;
+        }
+        table { width:100%; border-collapse:collapse; margin-top: 10px; margin-bottom:15px }
+        th { background:#f5f5f5; padding:8px 5px; text-align:center; font-size:12px; border-bottom:2px solid #ccc; font-weight:bold; }
+        th:first-child { text-align:right }
+        td { padding:8px 5px; border-bottom:1px solid #eee; text-align:center; font-size:13px; }
+        td:first-child { text-align:right }
+        .unit-count { font-size:13px; color:#333; padding:8px 0; border-top:1px dashed #ccc; text-align:right; margin-bottom:8px; }
+        .totals { border-top:1.5px solid #111; padding-top:8px }
+        .totals div { display:flex; justify-content:space-between; margin-bottom:5px; font-size:13px }
+        .totals .net { font-weight:bold; font-size:16px; margin-top:6px; border-top:1px solid #ccc; padding-top:6px }
+        .footer { text-align:center; margin-top:30px; padding-top:10px; border-top:1px dashed #ccc; font-size:12px; color:#777 }
+    </style>
     </head><body>
-    <h2>فاتورة طلب</h2>
-    <p class="sub">${order.id} · ${order.date} · ${order.customer}</p>
-    <table><thead><tr><th>المنتج</th><th style="text-align:center">الكمية</th><th style="text-align:left">السعر</th><th style="text-align:left">الإجمالي</th></tr></thead>
-    <tbody>${rows}</tbody></table>
-    <div class="totals">
-        <div><span>الإجمالي</span><span>${order.total}</span></div>
-        ${order.discount > 0 ? `<div><span>الخصم</span><span>- ${order.discount.toFixed(2)} ج.م</span></div>` : ''}
-        <div class="net"><span>الصافي</span><span>${order.net_total}</span></div>
+    <div class="print-header">
+        <div class="header-right">
+            <h1>${receipt_name || 'فاتورة طلب'}</h1>
+            <p class="sub-type">فاتورة بيع</p>
+            <div class="meta-info">
+                <div><strong>رقم الطلب:</strong> ${id}</div>
+                <div><strong>التاريخ:</strong> ${date}</div>
+                <div><strong>العميل:</strong> ${customer}</div>
+                ${address && address !== '—' ? `<div><strong>العنوان:</strong> ${address}</div>` : ''}
+                ${customerPhone ? `<div><strong>هاتف العميل:</strong> ${customerPhone}</div>` : ''}
+            </div>
+        </div>
+        <div class="header-left">
+            ${logoHtml}
+            ${phone1 || phone2 ? `<div class="phones">📞 ${[phone1, phone2].filter(Boolean).join('<br>')}</div>` : ''}
+        </div>
     </div>
-    </body></html>`
+    <table>
+        <thead>
+            <tr>
+                <th style="text-align:right">المنتج</th>
+                <th>الكمية</th>
+                <th>السعر</th>
+                <th>الإجمالي</th>
+            </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+    </table>
+    <div class="unit-count">إجمالي الوحدات: <strong>${totalUnits}</strong></div>
+    <div class="totals">
+        <div><span>الإجمالي</span><span>${total.toFixed(2)} ج.م</span></div>
+        ${discount > 0 ? `<div><span>الخصم</span><span>- ${discount.toFixed(2)} ج.م</span></div>` : ''}
+        <div class="net"><span>الصافي</span><span>${net_total.toFixed(2)} ج.م</span></div>
+    </div>
+    <div class="footer">شكراً لتعاملكم معنا</div>
+    </body></html>`;
 }

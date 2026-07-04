@@ -14,8 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
-        HandleInertiaRequests::class,
-    ]);
+            HandleInertiaRequests::class,
+            \App\Http\Middleware\CheckFirstTimeRegistration::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

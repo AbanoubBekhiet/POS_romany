@@ -5,7 +5,6 @@ export default function Header({ title, subtitle, onMenuClick }) {
     const { auth } = usePage().props
     const user = auth?.user
     const initials = user?.name ? user.name.charAt(0).toUpperCase() : 'م'
-    console.log(user);
     
     return (
         <header className="sticky top-0 z-30 glass">

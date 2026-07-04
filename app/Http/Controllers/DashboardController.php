@@ -58,15 +58,16 @@ class DashboardController extends Controller
             ->limit(8)
             ->get()
             ->map(fn($order) => [
-                'id'       => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
-                'raw_id'   => $order->id,
-                'customer' => $order->user?->name ?? 'غير معروف',
-                'items'    => $order->products->count(),
-                'total'    => number_format($order->total_price, 2) . ' ج.م',
-                'discount' => (float) ($order->discount ?? 0),
-                'net_total'=> number_format(max(0, $order->total_price - ($order->discount ?? 0)), 2) . ' ج.م',
+                'id'            => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'raw_id'        => $order->id,
+                'customer'      => $order->user?->name ?? 'غير معروف',
+                'items'         => $order->products->count(),
+                'total'         => number_format($order->total_price, 2) . ' ج.م',
+                'discount'      => (float) ($order->discount ?? 0),
+                'net_total'     => number_format(max(0, $order->total_price - ($order->discount ?? 0)), 2) . ' ج.م',
                 'return_status' => $order->return_status,
-                'date'     => $order->created_at?->diffForHumans() ?? '—',
+                'profit'        => (float) ($order->profit ?? 0),
+                'date'          => $order->created_at?->diffForHumans() ?? '—',
             ]);
 
         return Inertia::render('dashboard/Index', [

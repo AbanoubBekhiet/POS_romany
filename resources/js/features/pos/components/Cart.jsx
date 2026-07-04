@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import CartItem from './CartItem'
-import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle } from 'lucide-react'
+import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -18,6 +18,22 @@ export default function Cart({
     isSaving = false
 }) {
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    
+    const benefits = items.reduce((sum, item) => {
+        const cost = parseFloat(item.cost_price || 0)
+        const price = parseFloat(item.price || 0)
+        return sum + (price - cost) * item.quantity
+    }, 0)
+
+    const [showBenefits, setShowBenefits] = useState(() => {
+        return localStorage.getItem('show_benefits_pos') === 'true'
+    })
+
+    const toggleBenefits = () => {
+        const nextVal = !showBenefits
+        setShowBenefits(nextVal)
+        localStorage.setItem('show_benefits_pos', String(nextVal))
+    }
 
     const [customerSearch, setCustomerSearch]     = useState('')
     const [showDropdown, setShowDropdown]         = useState(false)
@@ -91,15 +107,26 @@ export default function Cart({
                         </span>
                     )}
                 </div>
-                {items.length > 0 && (
-                    <button
-                        onClick={onClear}
-                        className="p-2 rounded-lg hover:bg-[#FDEEEC] text-[#9A978F] hover:text-[#C0392B] transition-colors"
-                        title="تفريغ السلة"
-                    >
-                        <Trash2 className="w-4 h-4" />
-                    </button>
-                )}
+                <div className="flex items-center gap-1.5">
+                    {items.length > 0 && (
+                        <button
+                            onClick={toggleBenefits}
+                            className="p-2 rounded-lg hover:bg-[#EEF4F1] text-[#2E5A44] transition-colors"
+                            title={showBenefits ? "إخفاء الأرباح" : "إظهار الأرباح"}
+                        >
+                            {showBenefits ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                    )}
+                    {items.length > 0 && (
+                        <button
+                            onClick={onClear}
+                            className="p-2 rounded-lg hover:bg-[#FDEEEC] text-[#9A978F] hover:text-[#C0392B] transition-colors"
+                            title="تفريغ السلة"
+                        >
+                            <Trash2 className="w-4 h-4" />
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* ── Customer Searchable Dropdown ── */}
@@ -214,6 +241,13 @@ export default function Cart({
                         <span className="text-base font-bold text-[#1A2D23]">الإجمالي الكلي</span>
                         <span className="text-xl font-bold text-[#2E5A44]">{total.toFixed(2)} ج</span>
                     </div>
+
+                    {showBenefits && (
+                        <div className="flex items-center justify-between flex-row-reverse text-xs font-semibold px-3 py-2 rounded-xl bg-[#EEF4F1] text-[#2E5A44] border border-[#ADCBBB] transition-all animate-[fadeIn_0.2s_ease-out]">
+                            <span>أرباح الطلب (الفوائد)</span>
+                            <span className="font-bold font-serif">{benefits.toFixed(2)} ج.م</span>
+                        </div>
+                    )}
 
                     <div className="flex flex-col gap-2">
                         {/* Complete Order Button */}

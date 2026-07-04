@@ -16,7 +16,7 @@ class OrdersController extends Controller
     {
         $search = $request->input('search');
 
-        $query = Order::with(['user', 'products', 'returns'])
+        $query = Order::with(['user.profile', 'products', 'returns'])
             ->latest();
 
         if ($search) {
@@ -29,7 +29,7 @@ class OrdersController extends Controller
 
         $paginator = $query->simplePaginate(15);
 
-        $orders = collect($paginator->items())->map(fn($order) => $this->formatOrder($order));
+        $orders = collect($paginator->items())->map(fn($order) => $this->formatOrder($order, true));
 
         return Inertia::render('orders/Index', [
             'orders' => [
@@ -48,7 +48,7 @@ class OrdersController extends Controller
      */
     public function show($id)
     {
-        $order = Order::with(['user', 'products', 'returns.product'])->findOrFail($id);
+        $order = Order::with(['user.profile', 'products', 'returns.product'])->findOrFail($id);
 
         return response()->json([
             'order' => $this->formatOrder($order, true),
@@ -146,7 +146,18 @@ class OrdersController extends Controller
                 return $returnedQty >= $orderedQty;
             });
 
-            $order->update(['return_status' => $isFullReturn ? 'full' : 'partial']);
+            $newProfit = 0;
+            foreach ($order->products as $p) {
+                $returnedQty = $order->returns->where('product_id', $p->id)->sum('quantity');
+                $netQty = max(0, $p->pivot->quantity - $returnedQty);
+                $newProfit += ($p->pivot->price - floatval($p->cost_price)) * $netQty;
+            }
+            $newProfit -= floatval($order->discount ?? 0);
+
+            $order->update([
+                'return_status' => $isFullReturn ? 'full' : 'partial',
+                'profit'        => $newProfit,
+            ]);
 
             DB::commit();
             session()->flash('success', 'تم تسجيل المرتجع بنجاح. مبلغ الاسترداد: ' . number_format($totalRefund, 2) . ' ج.م');
@@ -169,11 +180,15 @@ class OrdersController extends Controller
 
         DB::beginTransaction();
         try {
+            $product = Product::findOrFail($request->product_id);
+            $profit = floatval($request->total_price) - floatval($product->cost_price);
+
             $order = Order::create([
                 'user_id'     => $request->user_id,
                 'product_id'  => $request->product_id,
                 'total_price' => $request->total_price,
                 'status'      => 'pending',
+                'profit'      => $profit,
             ]);
 
             DB::commit();
@@ -224,15 +239,18 @@ class OrdersController extends Controller
     private function formatOrder(Order $order, bool $withProducts = false): array
     {
         $base = [
-            'id'            => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
-            'raw_id'        => $order->id,
-            'customer'      => $order->user?->name ?? 'غير معروف',
-            'items'         => $order->products->count(),
-            'total'         => number_format(floatval($order->total_price), 2) . ' ج.م',
-            'discount'      => floatval($order->discount ?? 0),
-            'net_total'     => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
-            'return_status' => $order->return_status,
-            'date'          => $order->created_at ? $order->created_at->format('d M Y') : '—',
+            'id'               => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+            'raw_id'           => $order->id,
+            'customer'         => $order->user?->name ?? 'غير معروف',
+            'customer_address' => $order->user?->profile?->address ?? '',
+            'customer_phone'   => $order->user?->profile?->phone_number ?? '',
+            'items'            => $order->products->count(),
+            'total'            => number_format(floatval($order->total_price), 2) . ' ج.م',
+            'discount'         => floatval($order->discount ?? 0),
+            'net_total'        => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
+            'return_status'    => $order->return_status,
+            'profit'           => floatval($order->profit ?? 0),
+            'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
         ];
 
         if ($withProducts) {
@@ -244,6 +262,7 @@ class OrdersController extends Controller
                 return [
                     'id'           => $product->id,
                     'name'         => $product->name,
+                    'unit'         => $product->unit ?? '',
                     'quantity'     => $orderedQty,
                     'price'        => floatval($product->pivot->price),
                     'total_price'  => floatval($product->pivot->total_price),

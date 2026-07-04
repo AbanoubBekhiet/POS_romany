@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\User;
+use App\Models\Setting;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 class AuthController extends Controller
 {
     public function loginPage(){
+        if (!User::where('role', 'admin')->exists()) {
+            return redirect()->route('auth.register');
+        }
         return Inertia::render('auth/login');
     }
     
@@ -33,6 +37,46 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
         return redirect()->route('login')->with('success', 'تم تسجيل الخروج بنجاح');
     }
+
+    public function registerPage()
+    {
+        if (User::where('role', 'admin')->exists()) {
+            return redirect()->route('login');
+        }
+        return Inertia::render('auth/register');
+    }
+
+    public function register(Request $request)
+    {
+        if (User::where('role', 'admin')->exists()) {
+            return redirect()->route('login');
+        }
+
+        $request->validate([
+            'store_name' => 'required|string|max:100',
+            'phone'      => 'required|string|max:20',
+            'name'       => 'required|string|max:100',
+            'email'      => 'required|string|email|max:150|unique:users',
+            'password'   => 'required|string|min:6|confirmed',
+        ]);
+
+        // Create Admin User
+        $user = User::create([
+            'name'     => $request->name,
+            'email'    => $request->email,
+            'password' => Hash::make($request->password),
+            'role'     => 'admin',
+        ]);
+
+        // Store business info in settings table
+        Setting::set('receipt_name', $request->store_name);
+        Setting::set('phone1', $request->phone);
+
+        // Authenticate the user
+        Auth::login($user);
+
+        return redirect()->route('dashboard')->with('success', 'تم تهيئة النظام وتسجيل حساب المسؤول بنجاح!');
+    }
     
     public function resetPasswordPage(){
         return Inertia::render('auth/reset_password');
@@ -47,7 +91,7 @@ class AuthController extends Controller
             return redirect()->route('reset-password')->with('error', 'البريد الالكتروني غير موجود');
         }
         
-        $token = \Illuminate\Support\Str::random(6);
+        $token = strval(rand(100000, 999999));
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $request->email],
             [
@@ -56,7 +100,23 @@ class AuthController extends Controller
             ]
         );
         
-        return redirect()->route('verify-reset-code')->with('success', 'تم إرسال رمز التحقق إلى بريدك الالكتروني: ' . $token);
+        // Send OTP email
+        \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($user, $token) {
+            $message->to($user->email)
+                    ->subject('رمز التحقق لإعادة تعيين كلمة المرور')
+                    ->html("
+                        <div style='direction: rtl; text-align: right; font-family: sans-serif; padding: 20px; border: 1px solid #EAE8E2; border-radius: 12px; max-width: 500px; margin: auto;'>
+                            <h2 style='color: #2E5A44;'>إعادة تعيين كلمة المرور</h2>
+                            <p style='color: #5C5950;'>لقد طلبت رمز تحقق لإعادة تعيين كلمة المرور الخاصة بك. يرجى استخدام الرمز التالي لإتمام العملية:</p>
+                            <div style='text-align: center; margin: 30px 0;'>
+                                <span style='background-color: #FAF9F6; border: 2px dashed #ADCBBB; color: #2E5A44; font-size: 24px; font-weight: bold; padding: 10px 25px; letter-spacing: 5px; border-radius: 8px;'>{$token}</span>
+                            </div>
+                            <p style='color: #9A978F; font-size: 12px;'>إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد الإلكتروني بأمان.</p>
+                        </div>
+                    ");
+        });
+        
+        return redirect()->route('verify-reset-code')->with('success', 'تم إرسال رمز التحقق إلى بريدك الالكتروني بنجاح.');
     }
 
     public function verifyResetCodePage(Request $request){

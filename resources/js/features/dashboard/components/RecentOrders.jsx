@@ -1,35 +1,16 @@
 import { useState } from 'react'
-import { Link, router } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import { Eye, Tag, RotateCcw, Printer, Trash2 } from 'lucide-react'
-import OrderDetailsModal from '../../orders/components/OrderDetailsModal'
+import OrderDetailsModal, { buildPrintHTML } from '../../orders/components/OrderDetailsModal'
 import DiscountModal from '../../orders/components/DiscountModal'
 import ReturnModal from '../../orders/components/ReturnModal'
-
-function printOrder(order) {
-    const html = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>فاتورة طلب</title>
-    <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:13px;padding:20px;color:#111}
-    h2{text-align:center;margin-bottom:4px;font-size:16px}p.sub{text-align:center;color:#666;margin-bottom:14px;font-size:11px}
-    .totals{margin-top:12px;border-top:1.5px solid #111;padding-top:8px}
-    .totals div{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px}
-    .net{font-weight:bold;font-size:14px;margin-top:6px;border-top:1px solid #ccc;padding-top:6px}</style>
-    </head><body>
-    <h2>فاتورة طلب</h2>
-    <p class="sub">${order.id} · ${order.date} · ${order.customer}</p>
-    <div class="totals">
-        <div><span>الإجمالي</span><span>${order.total}</span></div>
-        ${order.discount > 0 ? `<div><span>الخصم</span><span>- ${order.discount.toFixed(2)} ج.م</span></div>` : ''}
-        <div class="net"><span>الصافي</span><span>${order.net_total}</span></div>
-    </div></body></html>`
-    const w = window.open('', '_blank', 'width=400,height=400')
-    w.document.write(html); w.document.close(); w.focus()
-    setTimeout(() => { w.print(); w.close() }, 300)
-}
 
 const returnBadgeFor = (status) =>
     status === 'full'    ? { label: 'مُرجع كلياً',   bg: '#FEF3C7', color: '#92400E' } :
     status === 'partial' ? { label: 'مرتجع جزئي', bg: '#FFEDD5', color: '#9A3412' } : null
 
 export default function RecentOrders({ recentOrders = [] }) {
+    const { appSettings } = usePage().props
     const [detailsOrder, setDetailsOrder] = useState(null)
     const [discountOrder, setDiscountOrder] = useState(null)
     const [returnOrder, setReturnOrder] = useState(null)
@@ -44,6 +25,17 @@ export default function RecentOrders({ recentOrders = [] }) {
         } catch { /* silent */ } finally {
             setLoadingId(null)
         }
+    }
+
+    const handlePrint = (order) => {
+        fetchFull(order, (fullOrder) => {
+            const html = buildPrintHTML(fullOrder, appSettings || {})
+            const w = window.open('', '_blank', 'width=800,height=700')
+            w.document.write(html)
+            w.document.close()
+            w.focus()
+            setTimeout(() => { w.print(); w.close() }, 400)
+        })
     }
 
     const handleDelete = (orderId) => {
@@ -134,8 +126,8 @@ export default function RecentOrders({ recentOrders = [] }) {
                                                     className="p-1.5 rounded-lg hover:bg-amber-50 transition-colors" disabled={isLoading}>
                                                     <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
                                                 </button>
-                                                <button onClick={() => printOrder(order)} title="طباعة"
-                                                    className="p-1.5 rounded-lg hover:bg-[#EEF4F1] transition-colors">
+                                                <button onClick={() => handlePrint(order)} title="طباعة"
+                                                    className="p-1.5 rounded-lg hover:bg-[#EEF4F1] transition-colors" disabled={isLoading}>
                                                     <Printer className="w-3.5 h-3.5" style={{ color: '#7C7870' }} />
                                                 </button>
                                                 <button onClick={() => handleDelete(order.raw_id)} title="حذف"

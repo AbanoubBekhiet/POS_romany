@@ -6,9 +6,10 @@ import POSProductCard from './components/POSProductCard'
 import PendingCartsPanel from './components/PendingCartsPanel'
 import CategoryFilter from '../products/components/CategoryFilter'
 import { Minimize2, ArrowLeft, RefreshCw, ShoppingBag, Printer, X, Check, AlertCircle } from 'lucide-react'
+import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 
 export default function POSIndex({ products: paginationData, categories, customers, pendingCarts }) {
-    const { flash } = usePage().props
+    const { flash, appSettings } = usePage().props
 
     // ── Active cart state (starts empty) ──────────────────────────────
     const [cart, setCart]                         = useState([])
@@ -269,6 +270,16 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0)
 
+    // ── Direct print: opens a pre-styled window with correct @page size ──
+    const handleDirectPrint = (receiptData, settings = {}) => {
+        const html = buildPrintHTML(receiptData, settings)
+        const w = window.open('', '_blank', 'width=800,height=700')
+        w.document.write(html)
+        w.document.close()
+        w.focus()
+        setTimeout(() => { w.print(); w.close() }, 400)
+    }
+
     return (
         <div className="h-screen flex flex-col overflow-hidden text-right" style={{ backgroundColor: '#FAF9F6' }} dir="rtl">
             <style dangerouslySetInnerHTML={{__html: `
@@ -439,7 +450,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             {receipt && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A2D23]/40 backdrop-blur-md p-4 overflow-y-auto">
                     <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col animate-[zoomIn_0.2s_ease-out]">
-                        
+
                         {/* Header controls (No print) */}
                         <div className="no-print flex items-center justify-between px-6 py-4 bg-[#FAF9F6] border-b border-[#EAE8E2]">
                             <h3 className="text-base font-bold text-[#1A2D23]">معاينة وتفاصيل الفاتورة</h3>
@@ -452,69 +463,109 @@ export default function POSIndex({ products: paginationData, categories, custome
                         </div>
 
                         {/* Printable Area */}
-                        <div className="p-8 overflow-y-auto max-h-[70vh] flex-1" id="print-receipt-area">
-                            <div className="flex flex-col items-center text-center pb-6 border-b border-dashed border-[#EAE8E2]">
-                                <div className="w-14 h-14 rounded-full bg-[#EAF6EE] text-[#2E5A44] flex items-center justify-center mb-3">
-                                    <ShoppingBag className="w-8 h-8" />
-                                </div>
-                                <h2 className="text-xl font-bold text-[#1A2D23]">فاتورة بيع نقدي</h2>
-                                <p className="text-xs text-[#9A978F] mt-1">متجر نقاط البيع المتكاملة</p>
-                            </div>
+                        <div className="p-8 overflow-y-auto max-h-[70vh] flex-1 text-[#111]" id="print-receipt-area" style={{ fontFamily: "Arial, sans-serif" }}>
 
-                            {/* Details list */}
-                            <div className="py-4 space-y-2.5 text-sm border-b border-dashed border-[#EAE8E2]">
-                                <div className="flex justify-between flex-row-reverse text-right">
-                                    <span className="text-[#9A978F]">رقم الفاتورة:</span>
-                                    <span className="font-bold text-[#1A2D23] font-serif">{receipt.order_number}</span>
+                            {/* Header Section */}
+                            <div className="flex justify-between items-start pb-4 mb-4 border-b-2 border-[#1A2D23] text-right">
+                                <div className="space-y-1">
+                                    <h2 className="text-xl font-bold text-[#1A2D23]">
+                                        {appSettings?.receipt_name || 'فاتورة طلب'}
+                                    </h2>
+                                    <p className="text-xs text-[#555]">فاتورة بيع</p>
+                                    <div className="text-xs space-y-1 mt-2 text-[#333]">
+                                        <div><strong>رقم الطلب:</strong> <span className="font-serif">{receipt.order_number}</span></div>
+                                        <div><strong>التاريخ:</strong> {receipt.date}</div>
+                                        <div><strong>العميل:</strong> {receipt.customer_name}</div>
+                                        {receipt.customer_address && receipt.customer_address !== '—' && (
+                                            <div><strong>العنوان:</strong> {receipt.customer_address}</div>
+                                        )}
+                                        {receipt.customer_phone && (
+                                            <div><strong>هاتف العميل:</strong> {receipt.customer_phone}</div>
+                                        )}
+                                    </div>
                                 </div>
-                                <div className="flex justify-between flex-row-reverse text-right">
-                                    <span className="text-[#9A978F]">تاريخ الفاتورة:</span>
-                                    <span className="font-semibold text-[#5C5950]">{receipt.date}</span>
-                                </div>
-                                <div className="flex justify-between flex-row-reverse text-right">
-                                    <span className="text-[#9A978F]">العميل:</span>
-                                    <span className="font-bold text-[#2E5A44]">{receipt.customer_name}</span>
-                                </div>
-                            </div>
-
-                            {/* Items table */}
-                            <div className="py-4 border-b border-dashed border-[#EAE8E2]">
-                                <h4 className="text-xs font-bold text-[#9A978F] mb-3 text-right">المنتجات</h4>
-                                <div className="space-y-3">
-                                    {receipt.items.map((item, idx) => (
-                                        <div key={idx} className="flex items-start justify-between text-sm flex-row-reverse text-right">
-                                            <div className="flex-1 pr-2">
-                                                <p className="font-bold text-[#1A2D23]">{item.name}</p>
-                                                <p className="text-xs text-[#9A978F]">
-                                                    {item.quantity} × {parseFloat(item.price).toFixed(2)} ج.م
-                                                </p>
-                                            </div>
-                                            <span className="font-semibold text-[#1A2D23]">
-                                                {parseFloat(item.total_price).toFixed(2)} ج
-                                            </span>
+                                <div className="flex flex-col items-end text-right">
+                                    {appSettings?.receipt_logo_url ? (
+                                        <img
+                                            src={appSettings.receipt_logo_url}
+                                            alt="logo"
+                                            className="max-h-16 max-w-[120px] object-contain mb-2"
+                                        />
+                                    ) : (
+                                        <div className="w-14 h-14 rounded-full flex items-center justify-center text-white font-black text-xl mb-2 shadow"
+                                            style={{ background: 'linear-gradient(135deg, #559476, #2E5A44)' }}>
+                                            {(appSettings?.receipt_name || 'م').charAt(0).toUpperCase()}
                                         </div>
-                                    ))}
+                                    )}
+                                    {(appSettings?.phone1 || appSettings?.phone2) && (
+                                        <div className="text-xs text-[#333] font-bold text-right leading-relaxed">
+                                            📞 {[appSettings.phone1, appSettings.phone2].filter(Boolean).join('\n📞 ')}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
-                            {/* Total summary */}
-                            <div className="pt-6 flex justify-between items-center flex-row-reverse text-right">
-                                <span className="text-base font-bold text-[#1A2D23]">الإجمالي المستحق</span>
-                                <span className="text-2xl font-black text-[#2E5A44] font-serif">
-                                    {parseFloat(receipt.total_price).toFixed(2)} ج.م
-                                </span>
+                            {/* Items Table */}
+                            <table className="w-full text-sm border-collapse mb-4">
+                                <thead>
+                                    <tr className="bg-[#f5f5f5] border-b-2 border-[#ccc]">
+                                        <th className="py-2 px-1 text-right font-bold text-[#333]">المنتج</th>
+                                        <th className="py-2 px-1 text-center font-bold text-[#333]">الكمية</th>
+                                        <th className="py-2 px-1 text-center font-bold text-[#333]">السعر</th>
+                                        <th className="py-2 px-1 text-center font-bold text-[#333]">الإجمالي</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {receipt.items.map((item, idx) => (
+                                        <tr key={idx} className="border-b border-[#eee]">
+                                            <td className="py-2 px-1 text-right text-[#111]">{item.name}</td>
+                                            <td className="py-2 px-1 text-center text-[#111]">
+                                                {item.quantity}{item.unit ? ' ' + item.unit : ''}
+                                            </td>
+                                            <td className="py-2 px-1 text-center text-[#111]">
+                                                {parseFloat(item.price).toFixed(2)}
+                                            </td>
+                                            <td className="py-2 px-1 text-center text-[#111] font-semibold">
+                                                {parseFloat(item.total_price).toFixed(2)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+
+                            {/* Total Units Count */}
+                            <div className="py-2 border-t border-dashed border-[#ccc] text-xs text-[#333] text-right mb-2">
+                                إجمالي الوحدات: <strong>{receipt.items.reduce((sum, item) => sum + parseFloat(item.quantity || 0), 0)}</strong>
                             </div>
 
-                            {/* Footer note */}
-                            <div className="mt-8 text-center text-xs text-[#C8C5BE] border-t border-dashed border-[#EAE8E2] pt-4">
-                                شكراً لتعاملكم معنا ونتمنى لكم يوماً سعيداً
+                            {/* Summary / Totals */}
+                            <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
+                                <div className="flex justify-between">
+                                    <span className="text-[#555]">الإجمالي</span>
+                                    <span className="font-semibold text-[#111]">{parseFloat(receipt.total_price || 0).toFixed(2)} ج.م</span>
+                                </div>
+                                {receipt.discount > 0 && (
+                                    <div className="flex justify-between text-orange-600">
+                                        <span>الخصم</span>
+                                        <span>- {parseFloat(receipt.discount).toFixed(2)} ج.م</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between border-t border-[#ccc] pt-2 font-bold text-lg">
+                                    <span className="text-[#1A2D23]">الصافي</span>
+                                    <span className="text-[#2E5A44]">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
+                                </div>
+                            </div>
+
+                            {/* Footer Note */}
+                            <div className="mt-8 text-center text-xs text-[#777] border-t border-dashed border-[#ccc] pt-4">
+                                شكراً لتعاملكم معنا
                             </div>
                         </div>
 
                         {/* Actions (No print) */}
                         <div className="no-print px-6 py-4 bg-[#FAF9F6] border-t border-[#EAE8E2] flex gap-3">
                             <button
-                                onClick={() => window.print()}
+                                onClick={() => handleDirectPrint(receipt, appSettings)}
                                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-[#2E5A44] hover:bg-[#234533] text-white transition-all shadow-md active:scale-95"
                             >
                                 <Printer className="w-4 h-4" />

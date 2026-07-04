@@ -14,11 +14,17 @@ class SettingsController extends Controller
         $receiptName    = Setting::get('receipt_name', 'أبو الدهب');
         $receiptLogoVal = Setting::get('receipt_logo');
         $receiptLogoUrl = $receiptLogoVal ? asset('storage/' . $receiptLogoVal) : null;
+        $receiptSize    = Setting::get('receipt_size', 'A4');
+        $phone1         = Setting::get('phone1', '');
+        $phone2         = Setting::get('phone2', '');
 
         return Inertia::render('settings/Index', [
             'settings' => [
                 'receipt_name'     => $receiptName,
                 'receipt_logo_url' => $receiptLogoUrl,
+                'receipt_size'     => $receiptSize,
+                'phone1'           => $phone1,
+                'phone2'           => $phone2,
             ],
         ]);
     }
@@ -28,9 +34,15 @@ class SettingsController extends Controller
         $request->validate([
             'receipt_name' => 'required|string|max:255',
             'receipt_logo' => 'nullable|image|mimes:png,jpg,jpeg,gif,svg|max:2048',
+            'receipt_size' => 'required|in:A4,A5',
+            'phone1'       => 'nullable|string|max:30',
+            'phone2'       => 'nullable|string|max:30',
         ]);
 
         Setting::set('receipt_name', $request->receipt_name);
+        Setting::set('receipt_size', $request->receipt_size);
+        Setting::set('phone1', $request->phone1 ?? '');
+        Setting::set('phone2', $request->phone2 ?? '');
 
         if ($request->hasFile('receipt_logo')) {
             // Delete old logo

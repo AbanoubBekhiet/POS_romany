@@ -4,48 +4,27 @@ import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput } from '../../shared/components'
 import OrderRow from './components/OrderRow'
 import OrderDetailsModal from './components/OrderDetailsModal'
+import { buildPrintHTML } from './components/OrderDetailsModal'
 import DiscountModal from './components/DiscountModal'
 import ReturnModal from './components/ReturnModal'
 import { X } from 'lucide-react'
 
-// Print helper (no details needed — just what we have in the row)
-function printOrder(order) {
-    const rows = (order.products || []).map(p => `
-        <tr>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee">${p.name}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:center">${p.quantity}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:left">${p.price.toFixed(2)}</td>
-            <td style="padding:6px 4px;border-bottom:1px solid #eee;text-align:left">${p.total_price.toFixed(2)}</td>
-        </tr>`).join('')
-    const html = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>طباعة الطلب</title>
-    <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:13px;padding:20px;color:#111}
-    h2{text-align:center;margin-bottom:4px;font-size:16px}p.sub{text-align:center;color:#666;margin-bottom:14px;font-size:11px}
-    table{width:100%;border-collapse:collapse}th{background:#f5f5f5;padding:6px 4px;text-align:right;font-size:11px}
-    .totals{margin-top:12px;border-top:1.5px solid #111;padding-top:8px}
-    .totals div{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px}
-    .totals .net{font-weight:bold;font-size:14px;margin-top:6px;border-top:1px solid #ccc;padding-top:6px}</style>
-    </head><body>
-    <h2>فاتورة طلب</h2>
-    <p class="sub">${order.id} · ${order.date} · ${order.customer}</p>
-    ${rows ? `<table><thead><tr><th>المنتج</th><th style="text-align:center">الكمية</th><th style="text-align:left">السعر</th><th style="text-align:left">الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
-    <div class="totals">
-        <div><span>الإجمالي</span><span>${order.total}</span></div>
-        ${order.discount > 0 ? `<div><span>الخصم</span><span>- ${order.discount.toFixed(2)} ج.م</span></div>` : ''}
-        <div class="net"><span>الصافي</span><span>${order.net_total}</span></div>
-    </div></body></html>`
-    const w = window.open('', '_blank', 'width=400,height=600')
-    w.document.write(html)
-    w.document.close()
-    w.focus()
-    setTimeout(() => { w.print(); w.close() }, 300)
-}
 
 export default function OrdersIndex({
     orders = { data: [], current_page: 1, next_page: null },
     filters = {},
 }) {
-    const { flash } = usePage().props
+    const { flash, appSettings } = usePage().props
     const [alert, setAlert] = useState(null)
+
+    const printOrder = (order) => {
+        const html = buildPrintHTML(order, appSettings || {})
+        const w = window.open('', '_blank', 'width=800,height=700')
+        w.document.write(html)
+        w.document.close()
+        w.focus()
+        setTimeout(() => { w.print(); w.close() }, 400)
+    }
 
     // Modals
     const [detailsOrder, setDetailsOrder] = useState(null)      // full order with products

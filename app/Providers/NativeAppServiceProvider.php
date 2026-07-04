@@ -13,7 +13,9 @@ class NativeAppServiceProvider implements ProvidesPhpIni
      */
     public function boot(): void
     {
-        Window::open()->maximized();
+        Window::open()
+        ->maximized()
+        ->route('dashboard');
     }
 
     /**

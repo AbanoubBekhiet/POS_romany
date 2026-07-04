@@ -36,6 +36,7 @@ class posController extends Controller
                 'id'                       => $product->id,
                 'name'                     => $product->name,
                 'price'                    => floatval($product->price),
+                'cost_price'               => floatval($product->cost_price),
                 'stock'                    => intval($product->stock),
                 'unit'                     => $product->unit,
                 'number_of_items_in_unit'  => intval($product->number_of_items_in_unit),
@@ -157,6 +158,7 @@ class posController extends Controller
                     'id'          => $item->product->id,
                     'name'        => $item->product->name,
                     'price'       => floatval($item->price),
+                    'cost_price'  => floatval($item->product->cost_price),
                     'quantity'    => intval($item->quantity),
                     'unit'        => $item->product->unit,
                     'image'       => $item->product->image,
@@ -235,6 +237,7 @@ class posController extends Controller
 
             // Save order items & deduct stock
             $receiptItems = [];
+            $totalProfit = 0;
             foreach ($request->items as $item) {
                 $product = Product::findOrFail($item['id']);
 
@@ -252,23 +255,33 @@ class posController extends Controller
                 // Deduct stock
                 $product->decrement('stock', $item['quantity']);
 
+                $totalProfit += ($item['price'] - floatval($product->cost_price)) * $item['quantity'];
+
                 $receiptItems[] = [
                     'name'        => $product->name,
+                    'unit'        => $product->unit ?? '',
                     'quantity'    => $item['quantity'],
                     'price'       => $item['price'],
                     'total_price' => $item['price'] * $item['quantity'],
                 ];
             }
 
-            $customer = User::findOrFail($request->customer_id);
+            // Update order profit
+            $order->update(['profit' => $totalProfit - floatval($order->discount ?? 0)]);
+
+            $customer = User::with('profile')->findOrFail($request->customer_id);
 
             // Save receipt details for frontend print modal
             $completedOrderDetails = [
-                'order_number'  => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
-                'customer_name' => $customer->name,
-                'date'          => now()->format('Y-m-d h:i A'),
-                'items'         => $receiptItems,
-                'total_price'   => floatval($request->total_price),
+                'order_number'      => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'customer_name'     => $customer->name,
+                'customer_address'  => $customer->profile?->address ?? '',
+                'customer_phone'    => $customer->profile?->phone_number ?? '',
+                'date'              => now()->locale('ar')->translatedFormat('j F Y g:i a'),
+                'items'             => $receiptItems,
+                'total_price'       => floatval($request->total_price),
+                'discount'          => floatval($order->discount ?? 0),
+                'net_total'         => floatval($order->net_total ?? $request->total_price),
             ];
 
             DB::commit();

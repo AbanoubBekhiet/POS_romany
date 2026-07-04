@@ -1,15 +1,18 @@
 import { useState, useRef } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
-import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon } from 'lucide-react'
+import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, FileText } from 'lucide-react'
 
 export default function SettingsIndex({ settings = {} }) {
     const { flash } = usePage().props
 
     const [receiptName, setReceiptName] = useState(settings.receipt_name || 'أبو الدهب')
-    const [logoFile, setLogoFile] = useState(null)
+    const [phone1, setPhone1]           = useState(settings.phone1 || '')
+    const [phone2, setPhone2]           = useState(settings.phone2 || '')
+    const [receiptSize, setReceiptSize] = useState(settings.receipt_size || 'A4')
+    const [logoFile, setLogoFile]       = useState(null)
     const [logoPreview, setLogoPreview] = useState(settings.receipt_logo_url || null)
-    const [processing, setProcessing] = useState(false)
+    const [processing, setProcessing]   = useState(false)
     const fileRef = useRef(null)
 
     const handleLogoChange = (e) => {
@@ -33,6 +36,9 @@ export default function SettingsIndex({ settings = {} }) {
 
         const formData = new FormData()
         formData.append('receipt_name', receiptName)
+        formData.append('receipt_size', receiptSize)
+        formData.append('phone1', phone1)
+        formData.append('phone2', phone2)
         if (logoFile) formData.append('receipt_logo', logoFile)
 
         router.post('/settings', formData, {
@@ -40,6 +46,11 @@ export default function SettingsIndex({ settings = {} }) {
             onFinish: () => setProcessing(false),
         })
     }
+
+    const inputClass = "w-full px-4 py-3 rounded-xl text-sm font-medium focus:outline-none transition-all"
+    const inputStyle = { backgroundColor: '#F4F3EF', border: '1.5px solid #E2E0DA', color: '#1A2D23' }
+    const focusStyle = { borderColor: '#3A7259', boxShadow: '0 0 0 3px rgba(58,114,89,0.1)' }
+    const blurStyle  = { borderColor: '#E2E0DA', boxShadow: 'none' }
 
     return (
         <AppLayout title="الإعدادات" subtitle="إعدادات الفاتورة وبيانات المحل">
@@ -81,7 +92,7 @@ export default function SettingsIndex({ settings = {} }) {
                         {/* Receipt Name */}
                         <div>
                             <label className="block text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
-                                اسم المحل / البرنامج
+                                اسم البرنامج / المحل
                             </label>
                             <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
                                 هذا الاسم سيُطبع في أعلى الفاتورة
@@ -92,11 +103,86 @@ export default function SettingsIndex({ settings = {} }) {
                                 onChange={e => setReceiptName(e.target.value)}
                                 placeholder="مثال: أبو الدهب للتجارة"
                                 required
-                                className="w-full px-4 py-3 rounded-xl text-sm font-medium focus:outline-none transition-all"
-                                style={{ backgroundColor: '#F4F3EF', border: '1.5px solid #E2E0DA', color: '#1A2D23' }}
-                                onFocus={e => { e.target.style.borderColor = '#3A7259'; e.target.style.boxShadow = '0 0 0 3px rgba(58,114,89,0.1)' }}
-                                onBlur={e => { e.target.style.borderColor = '#E2E0DA'; e.target.style.boxShadow = 'none' }}
+                                className={inputClass}
+                                style={inputStyle}
+                                onFocus={e => Object.assign(e.target.style, focusStyle)}
+                                onBlur={e => Object.assign(e.target.style, blurStyle)}
                             />
+                        </div>
+
+                        {/* Divider */}
+                        <div style={{ borderTop: '1px solid #EAE8E2' }} />
+
+                        {/* Phone Numbers */}
+                        <div>
+                            <label className="flex items-center gap-2 text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
+                                <Phone className="w-4 h-4" style={{ color: '#2E5A44' }} />
+                                أرقام التواصل
+                            </label>
+                            <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
+                                ستظهر أرقام الهاتف أسفل الفاتورة المطبوعة
+                            </p>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1" style={{ color: '#5C5950' }}>رقم الهاتف الأول</label>
+                                    <input
+                                        type="text"
+                                        value={phone1}
+                                        onChange={e => setPhone1(e.target.value)}
+                                        placeholder="مثال: 01012345678"
+                                        className={inputClass}
+                                        style={inputStyle}
+                                        onFocus={e => Object.assign(e.target.style, focusStyle)}
+                                        onBlur={e => Object.assign(e.target.style, blurStyle)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1" style={{ color: '#5C5950' }}>رقم الهاتف الثاني</label>
+                                    <input
+                                        type="text"
+                                        value={phone2}
+                                        onChange={e => setPhone2(e.target.value)}
+                                        placeholder="مثال: 01198765432"
+                                        className={inputClass}
+                                        style={inputStyle}
+                                        onFocus={e => Object.assign(e.target.style, focusStyle)}
+                                        onBlur={e => Object.assign(e.target.style, blurStyle)}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Divider */}
+                        <div style={{ borderTop: '1px solid #EAE8E2' }} />
+
+                        {/* Receipt Size */}
+                        <div>
+                            <label className="flex items-center gap-2 text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
+                                <FileText className="w-4 h-4" style={{ color: '#2E5A44' }} />
+                                حجم ورقة الطباعة
+                            </label>
+                            <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
+                                يحدد حجم الورق عند طباعة الفاتورة مباشرةً دون سؤال
+                            </p>
+                            <div className="flex gap-3">
+                                {['A4', 'A5'].map(size => (
+                                    <button
+                                        key={size}
+                                        type="button"
+                                        onClick={() => setReceiptSize(size)}
+                                        className="flex-1 py-3 rounded-xl text-sm font-bold transition-all border-2"
+                                        style={receiptSize === size
+                                            ? { backgroundColor: '#EEF4F1', borderColor: '#2E5A44', color: '#2E5A44' }
+                                            : { backgroundColor: '#FAF9F6', borderColor: '#E2E0DA', color: '#7C7870' }
+                                        }
+                                    >
+                                        {size}
+                                        <span className="block text-xs font-normal mt-0.5" style={{ color: receiptSize === size ? '#3A7259' : '#B8B5AE' }}>
+                                            {size === 'A4' ? '210 × 297 ملم' : '148 × 210 ملم'}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
 
                         {/* Divider */}
@@ -156,21 +242,6 @@ export default function SettingsIndex({ settings = {} }) {
                         </div>
                     </div>
 
-                    {/* Preview box */}
-                    <div className="rounded-2xl p-5" style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA' }}>
-                        <p className="text-xs font-bold mb-3 text-right" style={{ color: '#7C7870' }}>معاينة الفاتورة</p>
-                        <div className="bg-white rounded-xl p-4 text-center shadow-sm" style={{ border: '1px dashed #E2E0DA' }}>
-                            {logoPreview && (
-                                <img src={logoPreview} alt="شعار" className="h-14 object-contain mx-auto mb-2" />
-                            )}
-                            <p className="text-base font-black" style={{ color: '#1A2D23' }}>{receiptName || 'اسم المحل'}</p>
-                            <p className="text-xs mt-1" style={{ color: '#9A978F' }}>فاتورة بيع</p>
-                            <div className="mt-3 pt-3 text-xs text-right space-y-1" style={{ borderTop: '1px dashed #E2E0DA', color: '#7C7870' }}>
-                                <p>المنتج ............... 100.00 ج.م</p>
-                                <p className="font-bold text-sm" style={{ color: '#1A2D23' }}>الإجمالي: 100.00 ج.م</p>
-                            </div>
-                        </div>
-                    </div>
 
                     {/* Save */}
                     <div className="flex justify-end">

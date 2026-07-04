@@ -13,6 +13,7 @@ class Order extends Model
         'discount',
         'return_status',
         'status',
+        'profit',
     ];
 
     public function user()

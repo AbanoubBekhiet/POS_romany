@@ -59,12 +59,24 @@ class HandleInertiaRequests extends Middleware
         try {
             $receiptName    = \App\Models\Setting::where('key', 'receipt_name')->value('value') ?? 'أبو الدهب';
             $receiptLogoVal = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
+            $receiptSize    = \App\Models\Setting::where('key', 'receipt_size')->value('value') ?? 'A4';
+            $phone1         = \App\Models\Setting::where('key', 'phone1')->value('value') ?? '';
+            $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
             return [
                 'receipt_name'     => $receiptName,
                 'receipt_logo_url' => $receiptLogoVal ? asset('storage/' . $receiptLogoVal) : null,
+                'receipt_size'     => $receiptSize,
+                'phone1'           => $phone1,
+                'phone2'           => $phone2,
             ];
         } catch (\Exception $e) {
-            return ['receipt_name' => 'أبو الدهب', 'receipt_logo_url' => null];
+            return [
+                'receipt_name'     => 'أبو الدهب',
+                'receipt_logo_url' => null,
+                'receipt_size'     => 'A4',
+                'phone1'           => '',
+                'phone2'           => '',
+            ];
         }
     }
 }
