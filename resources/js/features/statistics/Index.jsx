@@ -187,6 +187,33 @@ export default function StatisticsIndex({ unlocked: _initialUnlocked, stats: _in
                 </div>
             </div>
 
+            {/* الأشهر الـ 12 الأخيرة */}
+            <div className="mb-8" dir="rtl">
+                <SectionTitle sub="تقرير الأرباح والمبيعات لكل شهر من الأشهر الـ 12 الماضية">الأشهر الـ 12 الأخيرة</SectionTitle>
+                <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: '#FFFFFF', border: '1px solid #EAE8E2' }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-right border-collapse">
+                            <thead>
+                                <tr style={{ backgroundColor: '#FAF9F6' }}>
+                                    <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>الشهر</th>
+                                    <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>المبيعات</th>
+                                    <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>الأرباح (المكسب)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {(stats?.last_12_months || []).map((m, idx) => (
+                                    <tr key={idx} className="transition-colors hover:bg-[#FAF9F6]" style={{ borderBottom: idx < 11 ? '1px solid #EAE8E2' : 'none' }}>
+                                        <td className="px-6 py-4 text-sm font-bold" style={{ color: '#1A2D23' }}>{m.label}</td>
+                                        <td className="px-6 py-4 text-sm font-semibold" style={{ color: '#5C5950' }}>{m.sales}</td>
+                                        <td className="px-6 py-4 text-sm font-bold text-emerald-600">{m.profit}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             {/* فترة زمنية مخصصة */}
             <div dir="rtl">
                 <SectionTitle sub="اختر نطاق زمني لحساب المؤشرات">إحصائيات فترة مخصصة</SectionTitle>

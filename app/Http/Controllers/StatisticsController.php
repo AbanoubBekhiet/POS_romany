@@ -92,6 +92,21 @@ class StatisticsController extends Controller
             \Carbon\Carbon::parse($to)->endOfDay(),
         ])->count();
 
+        $last12Months = [];
+        for ($i = 0; $i < 12; $i++) {
+            $monthStart = now()->subMonths($i)->startOfMonth();
+            $monthEnd   = now()->subMonths($i)->endOfMonth();
+            $label      = $monthStart->locale('ar')->translatedFormat('F Y');
+            $profit     = $this->profitInRange($monthStart, $monthEnd);
+            $sales      = $this->salesInRange($monthStart, $monthEnd);
+
+            $last12Months[] = [
+                'label'  => $label,
+                'profit' => $this->fmt($profit),
+                'sales'  => $this->fmt($sales),
+            ];
+        }
+
         return [
             'total_capital' => $this->fmt($totalCapital),
             'today' => [
@@ -105,6 +120,7 @@ class StatisticsController extends Controller
                 'profit'   => $this->fmt($monthProfit),
                 'discount' => $this->fmt($monthDiscount),
             ],
+            'last_12_months' => $last12Months,
             'range' => [
                 'sales'    => $this->fmt($rangeSales),
                 'profit'   => $this->fmt($rangeProfit),
