@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\Category;
 use Inertia\Inertia;
+use App\Imports\SimpleArrayImport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ProductsController extends Controller
 {
@@ -151,14 +153,22 @@ class ProductsController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv,txt|max:5120',
+            'file' => 'required|file|max:5120',
         ]);
 
         $file = $request->file('file');
+        $ext  = strtolower($file->getClientOriginalExtension());
+
+        if (!in_array($ext, ['csv', 'xlsx', 'xls', 'txt'])) {
+            session()->flash('error', 'امتداد الملف غير مدعوم. يرجى رفع ملف CSV أو Excel (xlsx/xls).');
+            return redirect()->back();
+        }
 
         try {
-            $sheets = \Maatwebsite\Excel\Facades\Excel::toArray([], $file);
-            $rows = $sheets[0] ?? [];
+            set_time_limit(0);
+            $import = new SimpleArrayImport();
+            Excel::import($import, $file);
+            $rows = $import->getData();
             if (empty($rows)) {
                 session()->flash('error', 'الملف فارغ أو غير صالح!');
                 return redirect()->back();

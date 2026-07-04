@@ -540,10 +540,10 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                 </div>
 
                                 <div className="space-y-1 text-right">
-                                    <label className="text-xs font-bold text-[#7C7870]">اختر ملف CSV</label>
+                                    <label className="text-xs font-bold text-[#7C7870]">اختر ملف CSV أو Excel</label>
                                     <input
                                         type="file"
-                                        accept=".csv,text/csv"
+                                        accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                                         onChange={e => setImportFile(e.target.files[0])}
                                         className="w-full px-3 py-2 border border-[#EAE8E2] rounded-xl text-sm focus:outline-none focus:border-[#2E5A44]"
                                         required

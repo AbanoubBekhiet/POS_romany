@@ -275,7 +275,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                         className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
                     >
                         <UploadCloud className="w-4 h-4" />
-                        استيراد (CSV)
+                        استيراد من إكسل (CSV)
                     </button>
                     <Button icon={Plus} onClick={openAddModal}>إضافة منتج</Button>
                 </div>
@@ -724,10 +724,10 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             </div>
 
                             <div className="space-y-1 text-right">
-                                <label className="text-xs font-bold text-[#7C7870]">اختر ملف CSV</label>
+                                <label className="text-xs font-bold text-[#7C7870]">اختر ملف CSV أو Excel</label>
                                 <input
                                     type="file"
-                                    accept=".csv,text/csv"
+                                    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                                     onChange={e => setImportFile(e.target.files[0])}
                                     className="w-full px-3 py-2 border border-[#EAE8E2] rounded-xl text-sm focus:outline-none focus:border-[#2E5A44]"
                                     required

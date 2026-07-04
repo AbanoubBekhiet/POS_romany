@@ -4,7 +4,7 @@ namespace App\Providers;
 
 use Native\Desktop\Facades\Window;
 use Native\Desktop\Contracts\ProvidesPhpIni;
-use Native\Desktop\Facades\Updater;
+use Native\Desktop\Facades\AutoUpdater;
 
 class NativeAppServiceProvider implements ProvidesPhpIni
 {
@@ -16,7 +16,7 @@ class NativeAppServiceProvider implements ProvidesPhpIni
     {
         
         if (config('nativephp.updater.enabled')) {
-            Updater::checkForUpdates();
+            AutoUpdater::checkForUpdates();
         }
         
         Window::open()

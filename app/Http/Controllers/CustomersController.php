@@ -8,10 +8,10 @@ use App\Models\Profile;
 use App\Models\Product;
 use App\Models\Category;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Imports\SimpleArrayImport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CustomersController extends Controller
 {
@@ -75,10 +75,9 @@ class CustomersController extends Controller
         DB::beginTransaction();
         try {
             $user = User::create([
-                'name' => $request->name,
+                'name'  => $request->name,
                 'email' => $request->email,
-                'role' => 'customer',
-                'password' => Hash::make(Str::random(16)),
+                'role'  => 'customer',
             ]);
 
             Profile::create([
@@ -164,14 +163,24 @@ class CustomersController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv,txt|max:5120',
+            'file' => 'required|file|max:5120',
         ]);
 
         $file = $request->file('file');
+        $ext  = strtolower($file->getClientOriginalExtension());
+
+        if (!in_array($ext, ['csv', 'xlsx', 'xls', 'txt'])) {
+            session()->flash('error', 'امتداد الملف غير مدعوم. يرجى رفع ملف CSV أو Excel (xlsx/xls).');
+            return redirect()->back();
+        }
 
         try {
-            $sheets = \Maatwebsite\Excel\Facades\Excel::toArray([], $file);
-            $rows = $sheets[0] ?? [];
+            // Remove time limit — large files can take longer than 30s
+            set_time_limit(0);
+
+            $import = new SimpleArrayImport();
+            Excel::import($import, $file);
+            $rows = $import->getData();
             if (empty($rows)) {
                 session()->flash('error', 'ملف الاستيراد فارغ أو غير صالح!');
                 return redirect()->back();
@@ -212,7 +221,7 @@ class CustomersController extends Controller
             }
 
             $imported = 0;
-            $skipped = 0;
+            $skipped  = 0;
 
             DB::beginTransaction();
             foreach ($rows as $row) {
@@ -221,7 +230,7 @@ class CustomersController extends Controller
                     continue;
                 }
 
-                $name = trim($row[$map['name']]);
+                $name     = trim($row[$map['name']]);
                 $shopName = trim($row[$map['shop_name']]);
 
                 if (!$name || !$shopName) {
@@ -229,31 +238,31 @@ class CustomersController extends Controller
                     continue;
                 }
 
-                $email = isset($map['email']) ? trim($row[$map['email']] ?? '') : null;
-                $phone = isset($map['phone_number']) ? trim($row[$map['phone_number']] ?? '') : null;
-                $address = isset($map['address']) ? trim($row[$map['address']] ?? '') : null;
-                $categoryOfPlace = isset($map['category_of_place']) ? trim($row[$map['category_of_place']] ?? '') : null;
+                $email           = isset($map['email'])           ? (trim($row[$map['email']] ?? '') ?: null)           : null;
+                $phone           = isset($map['phone_number'])    ? (trim($row[$map['phone_number']] ?? '') ?: null)    : null;
+                $address         = isset($map['address'])         ? (trim($row[$map['address']] ?? '') ?: null)         : null;
+                $categoryOfPlace = isset($map['category_of_place']) ? (trim($row[$map['category_of_place']] ?? '') ?: null) : null;
 
-                // Validate email uniqueness if present
-                if ($email) {
-                    $exists = User::where('email', $email)->exists();
-                    if ($exists) {
-                        $email = null; // ignore duplicate email to import the user anyway
-                    }
+                // Skip duplicate emails
+                if ($email && User::where('email', $email)->exists()) {
+                    $email = null;
                 }
 
-                $user = User::create([
-                    'name' => $name,
-                    'email' => $email,
-                    'role' => 'customer',
-                    'password' => Hash::make(Str::random(16)),
+                // No password needed — customers never log in
+                $userId = DB::table('users')->insertGetId([
+                    'name'       => $name,
+                    'email'      => $email,
+                    'role'       => 'customer',
+                    'password'   => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
 
                 Profile::create([
-                    'user_id' => $user->id,
-                    'phone_number' => $phone,
-                    'address' => $address,
-                    'shop_name' => $shopName,
+                    'user_id'           => $userId,
+                    'phone_number'      => $phone,
+                    'address'           => $address,
+                    'shop_name'         => $shopName,
                     'category_of_place' => $categoryOfPlace,
                 ]);
 
