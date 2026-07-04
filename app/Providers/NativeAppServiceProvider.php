@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Native\Desktop\Facades\Window;
 use Native\Desktop\Contracts\ProvidesPhpIni;
+use Native\Desktop\Facades\Updater;
 
 class NativeAppServiceProvider implements ProvidesPhpIni
 {
@@ -13,6 +14,11 @@ class NativeAppServiceProvider implements ProvidesPhpIni
      */
     public function boot(): void
     {
+        
+        if (config('nativephp.updater.enabled')) {
+            Updater::checkForUpdates();
+        }
+        
         Window::open()
         ->maximized()
         ->route('dashboard');
