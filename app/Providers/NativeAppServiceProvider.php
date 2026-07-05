@@ -19,9 +19,10 @@ class NativeAppServiceProvider implements ProvidesPhpIni
             AutoUpdater::checkForUpdates();
         }
         
+
         Window::open()
-        ->maximized()
-        ->route('dashboard');
+            ->width(800)
+            ->height(600);
     }
 
     /**

@@ -58,6 +58,12 @@ return [
      * .env file when the application is bundled for production.
      * You may use wildcards to match multiple keys.
      */
+    'cleanup' => [
+        'tests',
+        'node_modules',
+        '.git',
+        '.env',
+    ],
     'cleanup_env_keys' => [
         'AWS_*',
         'AZURE_*',
