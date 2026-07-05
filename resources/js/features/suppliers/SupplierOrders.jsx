@@ -4,8 +4,18 @@ import AppLayout from '../../shared/layouts/AppLayout'
 import {
     ArrowRight, Package, DollarSign, BarChart3,
     ShoppingCart, Phone, MapPin, User,
-    ChevronDown, ChevronUp, Tag
+    ChevronDown, ChevronUp, Tag, CalendarDays, AlertCircle
 } from 'lucide-react'
+
+// ── Section Title ─────────────────────────────────────────────────────────
+function SectionTitle({ children, sub }) {
+    return (
+        <div className="mb-4 text-right">
+            <h2 className="text-base font-bold" style={{ color: '#1A2D23' }}>{children}</h2>
+            {sub && <p className="text-xs mt-0.5" style={{ color: '#9A978F' }}>{sub}</p>}
+        </div>
+    )
+}
 
 // ── Stat Card ─────────────────────────────────────────────────────────────
 function StatCard({ title, value, icon: Icon, accent = '#2E5A44', bg = '#EEF4F1' }) {
@@ -99,6 +109,31 @@ export default function SupplierOrders({
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const loadMoreRef = useRef(null)
 
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const [from, setFrom] = useState(todayStr)
+    const [to, setTo] = useState(todayStr)
+    const [rangeStats, setRangeStats] = useState(null)
+    const [rangeLoading, setRangeLoading] = useState(false)
+    const [rangeError, setRangeError] = useState('')
+
+    const fetchRange = async (e) => {
+        e.preventDefault()
+        setRangeLoading(true)
+        setRangeError('')
+        try {
+            const res = await fetch(`/suppliers/${supplier.id}/stats-range?from=${from}&to=${to}`, {
+                headers: { Accept: 'application/json' },
+            })
+            if (!res.ok) throw new Error()
+            const json = await res.json()
+            setRangeStats(json)
+        } catch {
+            setRangeError('حدث خطأ أثناء جلب البيانات')
+        } finally {
+            setRangeLoading(false)
+        }
+    }
+
     useEffect(() => {
         if (orders.current_page === 1) {
             setLoadedOrders(orders.data || [])
@@ -180,12 +215,80 @@ export default function SupplierOrders({
                     </div>
                 </div>
 
-                {/* Statistics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <StatCard title="إجمالي الطلبات"       value={stats.orders_count ?? '—'}    icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
-                    <StatCard title="إجمالي المشتريات"      value={stats.total_spent ?? '—'}     icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
-                    <StatCard title="إجمالي الوحدات"        value={stats.total_items ?? '—'}     icon={Package}      accent="#0D9488" bg="#CCFBF1" />
-                    <StatCard title="متوسط قيمة الطلب"     value={stats.avg_order_value ?? '—'} icon={BarChart3}    accent="#D97706" bg="#FEF3C7" />
+                {/* Today Current Statistics */}
+                <div className="mb-4" dir="rtl">
+                    <SectionTitle sub="بيانات المشتريات والطلبات لليوم الحالي من المورد">اليوم الحالي</SectionTitle>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <StatCard title="مشتريات اليوم"     value={stats.today?.spent   ?? '—'} icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
+                        <StatCard title="عدد طلبات اليوم"   value={stats.today?.orders  ?? '—'} icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
+                        <StatCard title="عدد الوحدات المستلمة" value={stats.today?.items   ?? '—'} icon={Package}      accent="#0D9488" bg="#CCFBF1" />
+                    </div>
+                </div>
+
+                {/* Month Current Statistics */}
+                <div className="mb-4" dir="rtl">
+                    <SectionTitle sub="بيانات المشتريات والطلبات للشهر الحالي من المورد">الشهر الحالي</SectionTitle>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <StatCard title="مشتريات الشهر"     value={stats.month?.spent   ?? '—'} icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
+                        <StatCard title="عدد طلبات الشهر"   value={stats.month?.orders  ?? '—'} icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
+                        <StatCard title="عدد الوحدات المستلمة" value={stats.month?.items   ?? '—'} icon={Package}      accent="#0D9488" bg="#CCFBF1" />
+                    </div>
+                </div>
+
+                {/* Total Statistics */}
+                <div className="mb-4" dir="rtl">
+                    <SectionTitle sub="إجمالي مؤشرات المشتريات من هذا المورد">الإحصائيات الكلية</SectionTitle>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <StatCard title="إجمالي الطلبات"       value={stats.total?.orders_count    ?? '—'} icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
+                        <StatCard title="إجمالي المشتريات"      value={stats.total?.total_spent     ?? '—'} icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
+                        <StatCard title="إجمالي الوحدات"        value={stats.total?.total_items     ?? '—'} icon={Package}      accent="#0D9488" bg="#CCFBF1" />
+                        <StatCard title="متوسط قيمة الطلب"     value={stats.total?.avg_order_value ?? '—'} icon={BarChart3}    accent="#D97706" bg="#FEF3C7" />
+                    </div>
+                </div>
+
+                {/* Custom Period Statistics */}
+                <div className="mb-4" dir="rtl">
+                    <SectionTitle sub="اختر نطاق زمني لحساب مؤشرات المورد">إحصائيات فترة مخصصة</SectionTitle>
+                    <form onSubmit={fetchRange} className="rounded-2xl p-5 mb-5 flex flex-col sm:flex-row items-end gap-4"
+                        style={{ backgroundColor: '#FFFFFF', border: '1px solid #EAE8E2' }}>
+                        <div className="flex-1 space-y-1 w-full">
+                            <label className="text-xs font-bold" style={{ color: '#5C5950' }}>من تاريخ</label>
+                            <input type="date" value={from} onChange={e => setFrom(e.target.value)} max={to}
+                                className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none"
+                                style={{ backgroundColor: '#F4F3EF', border: '1.5px solid #E2E0DA', color: '#1A2D23' }} />
+                        </div>
+                        <div className="flex-1 space-y-1 w-full">
+                            <label className="text-xs font-bold" style={{ color: '#5C5950' }}>إلى تاريخ</label>
+                            <input type="date" value={to} onChange={e => setTo(e.target.value)} min={from}
+                                className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none"
+                                style={{ backgroundColor: '#F4F3EF', border: '1.5px solid #E2E0DA', color: '#1A2D23' }} />
+                        </div>
+                        <button type="submit" disabled={rangeLoading}
+                            className="px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-60 flex items-center gap-2 flex-shrink-0"
+                            style={{ backgroundColor: '#2E5A44' }}>
+                            <CalendarDays className="w-4 h-4" />
+                            {rangeLoading ? 'جارٍ الحساب...' : 'احسب'}
+                        </button>
+                    </form>
+
+                    {rangeError && (
+                        <div className="flex items-center gap-2 text-xs font-semibold text-red-600 bg-red-50 rounded-xl px-4 py-3 mb-4">
+                            <AlertCircle className="w-4 h-4 flex-shrink-0" />{rangeError}
+                        </div>
+                    )}
+
+                    {rangeStats && rangeStats.range && (
+                        <div>
+                            <p className="text-xs font-semibold mb-3" style={{ color: '#9A978F' }}>
+                                النتائج من <span style={{ color: '#2E5A44' }}>{rangeStats.range.from}</span> إلى <span style={{ color: '#2E5A44' }}>{rangeStats.range.to}</span>
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <StatCard title="المشتريات في الفترة"  value={rangeStats.range.spent   ?? '—'} icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
+                                <StatCard title="عدد الطلبات"         value={rangeStats.range.orders  ?? '—'} icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
+                                <StatCard title="الوحدات المستلمة"    value={rangeStats.range.items   ?? '—'} icon={Package}      accent="#0D9488" bg="#CCFBF1" />
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* Orders */}

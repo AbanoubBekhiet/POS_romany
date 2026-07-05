@@ -91,6 +91,10 @@ class SuppliersController extends Controller
 
     public function destroy(Supplier $supplier)
     {
+        if ($supplier->receivedOrders()->exists()) {
+            return back()->with('error', 'لا يمكن حذف هذا المورد لأنه يملك طلبات استلام مسجلة!');
+        }
+
         $supplier->delete();
         return back()->with('success', 'تم حذف المورد.');
     }
@@ -119,21 +123,7 @@ class SuppliersController extends Controller
             ]),
         ]);
 
-        // Statistics for this supplier
-        $ordersCount   = $supplier->receivedOrders()->count();
-        $totalSpent    = $supplier->receivedOrders()->sum('total_price');
-        $totalItems    = DB::table('received_order_items')
-            ->join('received_orders', 'received_orders.id', '=', 'received_order_items.received_order_id')
-            ->where('received_orders.supplier_id', $supplier->id)
-            ->sum('received_order_items.quantity');
-        $avgOrderValue = $ordersCount > 0 ? $totalSpent / $ordersCount : 0;
-
-        $stats = [
-            'orders_count'    => $ordersCount,
-            'total_spent'     => number_format(floatval($totalSpent), 2) . ' ج.م',
-            'total_items'     => (int) $totalItems,
-            'avg_order_value' => number_format($avgOrderValue, 2) . ' ج.م',
-        ];
+        $stats = $this->buildSupplierStats($supplier->id);
 
         return \Inertia\Inertia::render('suppliers/SupplierOrders', [
             'supplier' => [
@@ -150,6 +140,75 @@ class SuppliersController extends Controller
             ],
             'stats' => $stats,
         ]);
+    }
+
+    /** AJAX: Return stats for a custom date range for a specific supplier. */
+    public function supplierStatsRange(Request $request, Supplier $supplier)
+    {
+        $request->validate([
+            'from' => 'required|date',
+            'to'   => 'required|date|after_or_equal:from',
+        ]);
+        return response()->json($this->buildSupplierStats($supplier->id, $request->from, $request->to));
+    }
+
+    /** Build today / month / total / (optional) range stats for one supplier. */
+    private function buildSupplierStats(int $id, $from = null, $to = null): array
+    {
+        $fmt = fn($v) => number_format((float)$v, 2) . ' ج.م';
+
+        $spentQ = fn($s, $e) => (float) \App\Models\ReceivedOrder::where('supplier_id', $id)
+            ->whereBetween('created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->sum('total_price');
+
+        $ordersQ = fn($s, $e) => \App\Models\ReceivedOrder::where('supplier_id', $id)
+            ->whereBetween('created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->count();
+
+        $itemsQ = fn($s, $e) => (int) DB::table('received_order_items')
+            ->join('received_orders', 'received_orders.id', '=', 'received_order_items.received_order_id')
+            ->where('received_orders.supplier_id', $id)
+            ->whereBetween('received_orders.created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->sum('received_order_items.quantity');
+
+        $totalOrders   = \App\Models\ReceivedOrder::where('supplier_id', $id)->count();
+        $totalSpent    = \App\Models\ReceivedOrder::where('supplier_id', $id)->sum('total_price');
+        $totalItems    = (int) DB::table('received_order_items')
+            ->join('received_orders', 'received_orders.id', '=', 'received_order_items.received_order_id')
+            ->where('received_orders.supplier_id', $id)
+            ->sum('received_order_items.quantity');
+        $avgOrderValue = $totalOrders > 0 ? $totalSpent / $totalOrders : 0;
+
+        $result = [
+            'total' => [
+                'orders_count'    => $totalOrders,
+                'total_spent'     => $fmt($totalSpent),
+                'total_items'     => $totalItems,
+                'avg_order_value' => $fmt($avgOrderValue),
+            ],
+            'today' => [
+                'spent'  => $fmt($spentQ(today(), today())),
+                'orders' => $ordersQ(today(), today()),
+                'items'  => $itemsQ(today(), today()),
+            ],
+            'month' => [
+                'spent'  => $fmt($spentQ(now()->startOfMonth(), now()->endOfMonth())),
+                'orders' => $ordersQ(now()->startOfMonth(), now()->endOfMonth()),
+                'items'  => $itemsQ(now()->startOfMonth(), now()->endOfMonth()),
+            ],
+        ];
+
+        if ($from && $to) {
+            $result['range'] = [
+                'spent'  => $fmt($spentQ($from, $to)),
+                'orders' => $ordersQ($from, $to),
+                'items'  => $itemsQ($from, $to),
+                'from'   => $from,
+                'to'     => $to,
+            ];
+        }
+
+        return $result;
     }
 
     public function receivedOrders(Supplier $supplier)

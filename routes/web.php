@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/customers', [CustomersController::class, 'store'])->name('customers.store');
     Route::post('/customers/import', [CustomersController::class, 'import'])->name('customers.import');
     Route::get('/customers/{customer}/orders', [CustomersController::class, 'customerOrders'])->name('customers.orders');
+    Route::get('/customers/{customer}/stats-range', [CustomersController::class, 'customerStatsRange'])->name('customers.stats-range');
     Route::put('/customers/{customer}', [CustomersController::class, 'update'])->name('customers.update');
     Route::delete('/customers/{customer}', [CustomersController::class, 'destroy'])->name('customers.destroy');
 
@@ -70,6 +71,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/suppliers/{supplier}', [SuppliersController::class, 'update'])->name('suppliers.update');
     Route::delete('/suppliers/{supplier}', [SuppliersController::class, 'destroy'])->name('suppliers.destroy');
     Route::get('/suppliers/{supplier}/orders', [SuppliersController::class, 'supplierOrdersPage'])->name('suppliers.orders');
+    Route::get('/suppliers/{supplier}/stats-range', [SuppliersController::class, 'supplierStatsRange'])->name('suppliers.stats-range');
     Route::get('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'receivedOrders'])->name('suppliers.received-orders');
     Route::post('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'storeReceivedOrder'])->name('suppliers.received-orders.store');
 

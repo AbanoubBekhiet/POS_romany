@@ -139,6 +139,23 @@ class ProductsController extends Controller
 
     public function destroy($id){
         $product = Product::findOrFail($id);
+
+        // Block deletion if the product exists in any sales order
+        $inOrders = \Illuminate\Support\Facades\DB::table('products_orders')
+            ->where('product_id', $id)->exists();
+        if ($inOrders) {
+            session()->flash('error', 'لا يمكن حذف هذا المنتج لأنه مرتبط بطلبات مبيعات مسجلة!');
+            return redirect()->route('products');
+        }
+
+        // Block deletion if the product exists in any supplier received order
+        $inReceivedOrders = \Illuminate\Support\Facades\DB::table('received_order_items')
+            ->where('product_id', $id)->exists();
+        if ($inReceivedOrders) {
+            session()->flash('error', 'لا يمكن حذف هذا المنتج لأنه مرتبط بطلبات استلام من موردين!');
+            return redirect()->route('products');
+        }
+
         try {
             $product->clearMediaCollection('products');
             $product->delete();

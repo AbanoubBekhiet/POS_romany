@@ -178,10 +178,12 @@ export function buildPrintHTML(order, appSettings = {}) {
         const price = parseFloat(p.price || 0);
         const totalPrice = parseFloat(p.total_price || (qty * price));
         const unitLabel = p.unit ? ` ${p.unit}` : '';
+        const pieces = parseInt(p.number_of_items_in_unit || 0);
+        const piecesLabel = pieces > 1 ? `<br><small style="color:#777;font-size:11px">(${pieces * qty} قطعة)</small>` : '';
         return `
         <tr>
             <td style="text-align:right">${p.name}</td>
-            <td>${qty}${unitLabel}</td>
+            <td>${qty}${unitLabel}${piecesLabel}</td>
             <td>${price.toFixed(2)}</td>
             <td>${totalPrice.toFixed(2)}</td>
         </tr>`;
@@ -257,7 +259,6 @@ export function buildPrintHTML(order, appSettings = {}) {
             <h1>${receipt_name || 'فاتورة طلب'}</h1>
             <p class="sub-type">فاتورة بيع</p>
             <div class="meta-info">
-                <div><strong>رقم الطلب:</strong> ${id}</div>
                 <div><strong>التاريخ:</strong> ${date}</div>
                 <div><strong>العميل:</strong> ${customer}</div>
                 ${address && address !== '—' ? `<div><strong>العنوان:</strong> ${address}</div>` : ''}

@@ -272,14 +272,15 @@ class OrdersController extends Controller
                 $orderedQty  = $product->pivot->quantity;
                 $returnedQty = $returnedMap->get($product->id, 0);
                 return [
-                    'id'           => $product->id,
-                    'name'         => $product->name,
-                    'unit'         => $product->unit ?? '',
-                    'quantity'     => $orderedQty,
-                    'price'        => floatval($product->pivot->price),
-                    'total_price'  => floatval($product->pivot->total_price),
-                    'returned_qty' => $returnedQty,
-                    'available_qty'=> max(0, $orderedQty - $returnedQty),
+                    'id'                     => $product->id,
+                    'name'                   => $product->name,
+                    'unit'                   => $product->unit ?? '',
+                    'number_of_items_in_unit'=> intval($product->number_of_items_in_unit),
+                    'quantity'               => $orderedQty,
+                    'price'                  => floatval($product->pivot->price),
+                    'total_price'            => floatval($product->pivot->total_price),
+                    'returned_qty'           => $returnedQty,
+                    'available_qty'          => max(0, $orderedQty - $returnedQty),
                 ];
             })->values()->toArray();
 

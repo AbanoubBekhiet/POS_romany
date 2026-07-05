@@ -205,40 +205,7 @@ class CustomersController extends Controller
             ];
         });
 
-        // Statistics for this customer
-        $totalSales    = \App\Models\Order::where('user_id', $id)
-            ->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s') ?? 0;
-        $totalDiscount = \App\Models\Order::where('user_id', $id)
-            ->selectRaw('SUM(COALESCE(discount,0)) as d')->value('d') ?? 0;
-        $ordersCount   = \App\Models\Order::where('user_id', $id)->count();
-
-        // Profit = sum of (price - cost) * qty for each order item minus returned quantities
-        $grossProfit = (float) \Illuminate\Support\Facades\DB::table('products_orders')
-            ->join('orders', 'orders.id', '=', 'products_orders.order_id')
-            ->join('products', 'products.id', '=', 'products_orders.product_id')
-            ->where('orders.user_id', $id)
-            ->selectRaw('SUM((products_orders.price - products.cost_price) * products_orders.quantity) as p')
-            ->value('p');
-
-        $returnedProfit = (float) \Illuminate\Support\Facades\DB::table('order_returns')
-            ->join('orders', 'orders.id', '=', 'order_returns.order_id')
-            ->join('products_orders', function ($join) {
-                $join->on('products_orders.order_id', '=', 'order_returns.order_id')
-                     ->on('products_orders.product_id', '=', 'order_returns.product_id');
-            })
-            ->join('products', 'products.id', '=', 'order_returns.product_id')
-            ->where('orders.user_id', $id)
-            ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')
-            ->value('rp');
-
-        $totalProfit = $grossProfit - $returnedProfit;
-
-        $stats = [
-            'orders_count'   => $ordersCount,
-            'total_sales'    => number_format((float)$totalSales, 2) . ' ج.م',
-            'total_discount' => number_format((float)$totalDiscount, 2) . ' ج.م',
-            'total_profit'   => number_format($totalProfit, 2) . ' ج.م',
-        ];
+        $stats = $this->buildCustomerStats($id);
 
         return Inertia::render('customers/CustomerOrders', [
             'customer' => [
@@ -255,6 +222,88 @@ class CustomersController extends Controller
             ],
             'stats' => $stats,
         ]);
+    }
+
+    /** AJAX: Return stats for a custom date range for a specific customer. */
+    public function customerStatsRange(Request $request, $id)
+    {
+        User::findOrFail($id);
+        $request->validate([
+            'from' => 'required|date',
+            'to'   => 'required|date|after_or_equal:from',
+        ]);
+        return response()->json($this->buildCustomerStats($id, $request->from, $request->to));
+    }
+
+    /** Build today / month / total / (optional) range stats for one customer. */
+    private function buildCustomerStats(int $id, $from = null, $to = null): array
+    {
+        $fmt = fn($v) => number_format((float)$v, 2) . ' ج.م';
+
+        $salesQ = fn($s, $e) => (float) \App\Models\Order::where('user_id', $id)
+            ->whereBetween('created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s');
+
+        $discountQ = fn($s, $e) => (float) \App\Models\Order::where('user_id', $id)
+            ->whereBetween('created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->selectRaw('SUM(COALESCE(discount,0)) as d')->value('d');
+
+        $ordersQ = fn($s, $e) => \App\Models\Order::where('user_id', $id)
+            ->whereBetween('created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+            ->count();
+
+        $profitQ = function ($s, $e) use ($id) {
+            $gross = (float) DB::table('products_orders')
+                ->join('orders', 'orders.id', '=', 'products_orders.order_id')
+                ->join('products', 'products.id', '=', 'products_orders.product_id')
+                ->where('orders.user_id', $id)
+                ->whereBetween('orders.created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+                ->selectRaw('SUM((products_orders.price - products.cost_price) * products_orders.quantity) as p')->value('p');
+            $returned = (float) DB::table('order_returns')
+                ->join('orders', 'orders.id', '=', 'order_returns.order_id')
+                ->join('products_orders', fn($j) => $j
+                    ->on('products_orders.order_id', '=', 'order_returns.order_id')
+                    ->on('products_orders.product_id', '=', 'order_returns.product_id'))
+                ->join('products', 'products.id', '=', 'order_returns.product_id')
+                ->where('orders.user_id', $id)
+                ->whereBetween('orders.created_at', [\Carbon\Carbon::parse($s)->startOfDay(), \Carbon\Carbon::parse($e)->endOfDay()])
+                ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')->value('rp');
+            return $gross - $returned;
+        };
+
+        $result = [
+            'total' => [
+                'orders_count'   => \App\Models\Order::where('user_id', $id)->count(),
+                'total_sales'    => $fmt(\App\Models\Order::where('user_id', $id)->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s') ?? 0),
+                'total_discount' => $fmt(\App\Models\Order::where('user_id', $id)->selectRaw('SUM(COALESCE(discount,0)) as d')->value('d') ?? 0),
+                'total_profit'   => $fmt($profitQ('2000-01-01', now()->endOfDay()->toDateTimeString())),
+            ],
+            'today' => [
+                'sales'    => $fmt($salesQ(today(), today())),
+                'profit'   => $fmt($profitQ(today(), today())),
+                'orders'   => $ordersQ(today(), today()),
+                'discount' => $fmt($discountQ(today(), today())),
+            ],
+            'month' => [
+                'sales'    => $fmt($salesQ(now()->startOfMonth(), now()->endOfMonth())),
+                'profit'   => $fmt($profitQ(now()->startOfMonth(), now()->endOfMonth())),
+                'orders'   => $ordersQ(now()->startOfMonth(), now()->endOfMonth()),
+                'discount' => $fmt($discountQ(now()->startOfMonth(), now()->endOfMonth())),
+            ],
+        ];
+
+        if ($from && $to) {
+            $result['range'] = [
+                'sales'    => $fmt($salesQ($from, $to)),
+                'profit'   => $fmt($profitQ($from, $to)),
+                'orders'   => $ordersQ($from, $to),
+                'discount' => $fmt($discountQ($from, $to)),
+                'from'     => $from,
+                'to'       => $to,
+            ];
+        }
+
+        return $result;
     }
 
     public function import(Request $request)

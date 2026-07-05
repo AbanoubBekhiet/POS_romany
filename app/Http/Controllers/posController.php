@@ -258,11 +258,12 @@ class posController extends Controller
                 $totalProfit += ($item['price'] - floatval($product->cost_price)) * $item['quantity'];
 
                 $receiptItems[] = [
-                    'name'        => $product->name,
-                    'unit'        => $product->unit ?? '',
-                    'quantity'    => $item['quantity'],
-                    'price'       => $item['price'],
-                    'total_price' => $item['price'] * $item['quantity'],
+                    'name'                   => $product->name,
+                    'unit'                   => $product->unit ?? '',
+                    'number_of_items_in_unit'=> intval($product->number_of_items_in_unit),
+                    'quantity'               => $item['quantity'],
+                    'price'                  => $item['price'],
+                    'total_price'            => $item['price'] * $item['quantity'],
                 ];
             }
 

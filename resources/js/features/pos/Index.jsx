@@ -473,7 +473,6 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     </h2>
                                     <p className="text-xs text-[#555]">فاتورة بيع</p>
                                     <div className="text-xs space-y-1 mt-2 text-[#333]">
-                                        <div><strong>رقم الطلب:</strong> <span className="font-serif">{receipt.order_number}</span></div>
                                         <div><strong>التاريخ:</strong> {receipt.date}</div>
                                         <div><strong>العميل:</strong> {receipt.customer_name}</div>
                                         {receipt.customer_address && receipt.customer_address !== '—' && (
@@ -521,6 +520,11 @@ export default function POSIndex({ products: paginationData, categories, custome
                                             <td className="py-2 px-1 text-right text-[#111]">{item.name}</td>
                                             <td className="py-2 px-1 text-center text-[#111]">
                                                 {item.quantity}{item.unit ? ' ' + item.unit : ''}
+                                                {parseInt(item.number_of_items_in_unit || 0) > 1 && (
+                                                    <div className="text-[10px] text-[#777]">
+                                                        ({parseInt(item.number_of_items_in_unit) * item.quantity} قطعة)
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="py-2 px-1 text-center text-[#111]">
                                                 {parseFloat(item.price).toFixed(2)}
