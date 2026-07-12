@@ -179,6 +179,7 @@ class CustomersController extends Controller
                 'discount'      => floatval($order->discount ?? 0),
                 'net_total'     => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
                 'return_status' => $order->return_status,
+                'payment_type'  => $order->payment_type ?? 'كاش',
                 'profit'        => floatval($order->profit ?? 0),
                 'date'          => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
                 'products'      => $order->products->map(function ($product) use ($returnedMap) {
@@ -340,8 +341,6 @@ class CustomersController extends Controller
                 return trim(preg_replace('/[\x00-\x1F\x7F-\x9F\xEF\xBB\xBF]/', '', $h));
             }, $header);
 
-            // Required headers mapping
-            // English/Arabic options: name/الاسم, shop_name/المحل, email/البريد الالكتروني, phone/الهاتف, address/العنوان, category/التصنيف
             $map = [];
             foreach ($header as $index => $col) {
                 $colLower = strtolower($col);
@@ -423,5 +422,161 @@ class CustomersController extends Controller
         }
 
         return redirect()->route('customers');
+    }
+
+    public function accountsIndex(Request $request)
+    {
+        $search = $request->input('search');
+
+        $balances = \App\Models\CustomerTransaction::selectRaw('user_id, SUM(amount) as balance')
+            ->groupBy('user_id')
+            ->get();
+
+        $totalDebtsOnCustomers = 0; // الفلوس اللي على العملاء
+        $totalDebtsForCustomers = 0; // الفلوس اللي للعملاء
+        $customersWithDebt = 0;
+
+        foreach ($balances as $b) {
+            $bal = floatval($b->balance);
+            if ($bal > 0) {
+                $totalDebtsOnCustomers += $bal;
+                $customersWithDebt++;
+            } elseif ($bal < 0) {
+                $totalDebtsForCustomers += abs($bal);
+            }
+        }
+
+        $globalStats = [
+            'total_customers'           => User::where('role', 'customer')->count(),
+            'total_debts_on_customers'  => round($totalDebtsOnCustomers, 2),
+            'total_debts_for_customers' => round($totalDebtsForCustomers, 2),
+            'customers_with_debt'       => $customersWithDebt,
+        ];
+
+        // Paginated customer list
+        $query = User::where('role', 'customer')
+            ->select('users.*')
+            ->with(['profile', 'transactions'])
+            ->addSelect([
+                'abs_balance' => \App\Models\CustomerTransaction::selectRaw('ABS(COALESCE(SUM(amount), 0))')
+                    ->whereColumn('user_id', 'users.id')
+            ]);
+
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhereHas('profile', function($pq) use ($search) {
+                      $pq->where('phone_number', 'like', '%' . $search . '%')
+                        ->orWhere('shop_name', 'like', '%' . $search . '%');
+                  });
+            });
+        }
+
+        $paginator = $query->orderByDesc('abs_balance')->latest('users.id')->simplePaginate(20);
+
+        $customers = collect($paginator->items())->map(function($user) {
+            $balance = $user->transactions->sum('amount'); // positive = owes money
+
+            return [
+                'id'        => $user->id,
+                'name'      => $user->name,
+                'phone'     => $user->profile?->phone_number ?? '—',
+                'shop_name' => $user->profile?->shop_name ?? '—',
+                'address'   => $user->profile?->address ?? '—',
+                'balance'   => round($balance, 2),
+            ];
+        });
+
+        return Inertia::render('customers/Accounts', [
+            'customers' => [
+                'data'         => $customers,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'globalStats' => $globalStats,
+            'filters'     => ['search' => $search],
+        ]);
+    }
+
+    /**
+     * Full page showing transaction history for a specific customer.
+     */
+    public function accountDetails(Request $request, $id)
+    {
+        $user = User::with('profile')->findOrFail($id);
+
+        $paginator = \App\Models\CustomerTransaction::where('user_id', $id)
+            ->latest()
+            ->simplePaginate(20);
+
+        $transactions = collect($paginator->items())->map(function ($t) {
+            return [
+                'id'          => $t->id,
+                'amount'      => round(floatval($t->amount), 2),
+                'description' => $t->description ?? '',
+                'order_id'    => $t->order_id,
+                'date'        => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+            ];
+        });
+
+        // Compute global totals from DB
+        $aggregates = \App\Models\CustomerTransaction::where('user_id', $id)
+            ->selectRaw('
+                SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as total_debts,
+                SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as total_payments
+            ')->first();
+
+        $totalDebts    = floatval($aggregates->total_debts ?? 0);
+        $totalPayments = floatval($aggregates->total_payments ?? 0);
+        $balance       = $totalDebts - $totalPayments;
+
+        return Inertia::render('customers/AccountDetails', [
+            'customer' => [
+                'id'        => $user->id,
+                'name'      => $user->name,
+                'phone'     => $user->profile?->phone_number ?? '—',
+                'shop_name' => $user->profile?->shop_name ?? '—',
+                'address'   => $user->profile?->address ?? '—',
+            ],
+            'transactions' => [
+                'data'         => $transactions,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'balance'       => round($balance, 2),
+            'total_debts'   => round($totalDebts, 2),
+            'total_payments'=> round($totalPayments, 2),
+        ]);
+    }
+
+    public function addTransaction(Request $request, $id)
+    {
+        $request->validate([
+            'amount'      => 'required|numeric|not_in:0',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        User::findOrFail($id);
+
+        try {
+            $isPayment = floatval($request->amount) < 0;
+
+            \App\Models\CustomerTransaction::create([
+                'user_id'     => $id,
+                'order_id'    => null,
+                'amount'      => $request->amount,
+                'description' => $request->description ?? ($isPayment ? 'تسجيل دفع يدوي' : 'إضافة مبلغ يدوي'),
+            ]);
+
+            $absAmount = abs($request->amount);
+            $label = $isPayment ? 'دفع' : 'إضافة مبلغ';
+
+            session()->flash('success', "تم تسجيل {$label} بقيمة " . number_format($absAmount, 2) . " ج.م بنجاح");
+        } catch (\Exception $e) {
+            Log::error("Failed to add transaction for customer {$id}: " . $e->getMessage());
+            session()->flash('error', 'حدث خطأ أثناء تسجيل المعاملة');
+        }
+
+        return redirect()->route('customers.account', $id);
     }
 }

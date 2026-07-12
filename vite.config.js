@@ -4,6 +4,7 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import inertia from '@inertiajs/vite';
+import { nativephp } from './vendor/nativephp/electron/resources/js/vite-plugin.js';
 
 export default defineConfig({
     plugins: [
@@ -19,10 +20,16 @@ export default defineConfig({
             ],
         }),
         tailwindcss(),
+        nativephp(), 
     ],
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },
     },
+    build: {
+        minify: 'esbuild', 
+        sourcemap: false, 
+        drop: ['console', 'debugger'], 
+    }
 });

@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\CustomerTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -211,7 +212,11 @@ class posController extends Controller
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
             'total_price' => 'required|numeric|min:0',
+            'payment_type' => 'required|in:كاش,آجل',
+            'paid_amount' => 'nullable|numeric|min:0',
         ]);
+
+        $paidAmount = floatval($request->paid_amount ?? 0);
 
         DB::beginTransaction();
         try {
@@ -225,14 +230,15 @@ class posController extends Controller
             }
 
             // Create Order
-            // Use the first product ID for the legacy product_id column in orders table
             $firstProduct = $request->items[0];
 
             $order = Order::create([
-                'user_id'     => $request->customer_id,
-                'product_id'  => $firstProduct['id'],
-                'total_price' => $request->total_price,
-                'status'      => 'completed',
+                'user_id'      => $request->customer_id,
+                'product_id'   => $firstProduct['id'],
+                'total_price'  => $request->total_price,
+                'status'       => 'completed',
+                'payment_type' => $request->payment_type,
+                'paid_amount'  => $request->payment_type === 'آجل' ? $paidAmount : $request->total_price,
             ]);
 
             // Save order items & deduct stock
@@ -270,6 +276,29 @@ class posController extends Controller
             // Update order profit
             $order->update(['profit' => $totalProfit - floatval($order->discount ?? 0)]);
 
+            // If payment type is آجل (credit), create transaction(s)
+            if ($request->payment_type === 'آجل') {
+                $orderLabel = '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
+                $totalPrice = floatval($request->total_price);
+
+                // Record the full invoice as debt (positive = customer owes)
+                CustomerTransaction::create([
+                    'user_id'     => $request->customer_id,
+                    'order_id'    => $order->id,
+                    'amount'      => $totalPrice,
+                    'description' => 'فاتورة آجل - طلب ' . $orderLabel,
+                ]);
+
+                if ($paidAmount > 0) {
+                    CustomerTransaction::create([
+                        'user_id'     => $request->customer_id,
+                        'order_id'    => $order->id,
+                        'amount'      => -$paidAmount,
+                        'description' => 'دفعة جزئية عند الشراء - طلب ' . $orderLabel,
+                    ]);
+                }
+            }
+
             $customer = User::with('profile')->findOrFail($request->customer_id);
 
             // Save receipt details for frontend print modal
@@ -283,6 +312,8 @@ class posController extends Controller
                 'total_price'       => floatval($request->total_price),
                 'discount'          => floatval($order->discount ?? 0),
                 'net_total'         => floatval($order->net_total ?? $request->total_price),
+                'payment_type'      => $request->payment_type,
+                'paid_amount'       => $paidAmount,
             ];
 
             DB::commit();

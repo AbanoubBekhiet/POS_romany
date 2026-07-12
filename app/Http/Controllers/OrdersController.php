@@ -261,6 +261,8 @@ class OrdersController extends Controller
             'discount'         => floatval($order->discount ?? 0),
             'net_total'        => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
             'return_status'    => $order->return_status,
+            'payment_type'     => $order->payment_type ?? 'كاش',
+            'paid_amount'      => floatval($order->paid_amount ?? 0),
             'profit'           => floatval($order->profit ?? 0),
             'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
         ];

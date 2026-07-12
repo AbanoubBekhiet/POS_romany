@@ -8,6 +8,12 @@ export default function OrderRow({ order, onDelete, onDetails, onDiscount, onRet
         ? { label: 'مرتجع جزئي', bg: '#FFEDD5', color: '#9A3412' }
         : null
 
+    const paymentBadge = order.payment_type === 'آجل'
+        ? (order.paid_amount > 0
+            ? { label: 'آجل (مدفوع جزئي)', bg: '#FFF8E1', color: '#F39C12', border: '#FCD34D' }
+            : { label: 'آجل', bg: '#FDEEEC', color: '#C0392B', border: '#F5C2C0' })
+        : { label: 'كاش', bg: '#EAF6EE', color: '#2E5A44', border: '#B7E1C5' }
+
     return (
         <>
             {/* Desktop Row */}
@@ -51,6 +57,11 @@ export default function OrderRow({ order, onDelete, onDetails, onDiscount, onRet
                     </div>
                 </td>
                 <td className="px-6 py-4 text-sm text-right" style={{ color: '#B8B5AE' }}>{order.date}</td>
+                <td className="px-6 py-4 text-right">
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-lg border" style={{ backgroundColor: paymentBadge.bg, color: paymentBadge.color, borderColor: paymentBadge.border }}>
+                        {paymentBadge.label}
+                    </span>
+                </td>
                 <td className="px-6 py-4 text-left">
                     <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                         <button onClick={onDetails} title="تفاصيل الطلب"
@@ -104,6 +115,7 @@ export default function OrderRow({ order, onDelete, onDetails, onDiscount, onRet
                     </div>
                     <div className="flex items-center gap-2">
                         {returnBadge && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: returnBadge.bg, color: returnBadge.color }}>{returnBadge.label}</span>}
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-lg border" style={{ backgroundColor: paymentBadge.bg, color: paymentBadge.color, borderColor: paymentBadge.border }}>{paymentBadge.label}</span>
                         <span className="text-xs" style={{ color: '#B8B5AE' }}>{order.items} منتجات</span>
                     </div>
                 </div>

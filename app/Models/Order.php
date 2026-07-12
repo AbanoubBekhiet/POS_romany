@@ -13,6 +13,8 @@ class Order extends Model
         'discount',
         'return_status',
         'status',
+        'payment_type',
+        'paid_amount',
         'profit',
     ];
 
@@ -34,5 +36,10 @@ class Order extends Model
     public function returns()
     {
         return $this->hasMany(OrderReturn::class);
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(CustomerTransaction::class);
     }
 }

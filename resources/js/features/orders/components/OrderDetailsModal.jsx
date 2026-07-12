@@ -3,7 +3,6 @@ import { usePage } from '@inertiajs/react'
 
 export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn }) {
     const { appSettings } = usePage().props
-
     const handlePrint = () => {
         const printContent = buildPrintHTML(order, appSettings)
         const w = window.open('', '_blank', 'width=800,height=700')
@@ -55,6 +54,18 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                 <span className="font-bold text-amber-600">{order.return_status === 'full' ? 'إرجاع كامل' : 'إرجاع جزئي'}</span>
                             </div>
                         )}
+                        {order.payment_type && (
+                            <div className="flex justify-between text-sm">
+                                <span style={{ color: '#9A978F' }}>نوع الدفع</span>
+                                <span className={`font-bold px-2 py-0.5 rounded-lg text-xs ${
+                                    order.payment_type === 'آجل'
+                                        ? (order.paid_amount > 0 ? 'bg-[#FFF8E1] text-[#F39C12] border border-[#FCD34D]' : 'bg-[#FDEEEC] text-[#C0392B] border border-[#F5C2C0]')
+                                        : 'bg-[#EAF6EE] text-[#2E5A44] border border-[#B7E1C5]'
+                                }`}>
+                                    {order.payment_type === 'آجل' && order.paid_amount > 0 ? `آجل (مدفوع جزئي: ${order.paid_amount} ج.م)` : order.payment_type}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Products */}
@@ -68,7 +79,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                             <Package className="w-3.5 h-3.5" style={{ color: '#2E5A44' }} />
                                         </div>
                                         <div>
-                                            <p className="text-sm font-bold" style={{ color: '#1A2D23' }}>{p.name}</p>
+                                            <p className="text-sm font-bold" style={{ color: '#1A2D23' }}>{i + 1} - {p.name}</p>
                                             <p className="text-xs" style={{ color: '#9A978F' }}>
                                                 {p.quantity} {p.unit || ''} × {p.price.toFixed(2)} ج.م
                                                 {p.returned_qty > 0 && <span className="text-amber-600 mr-1">· مُرجع: {p.returned_qty}</span>}
@@ -118,6 +129,18 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <span className="text-sm font-bold" style={{ color: '#1A2D23' }}>الصافي</span>
                             <span className="text-base font-bold" style={{ color: '#2E5A44' }}>{order.net_total}</span>
                         </div>
+                        {order.payment_type === 'آجل' && (
+                            <>
+                                <div className="border-t border-dashed border-[#EAE8E2] pt-2 flex justify-between text-sm">
+                                    <span style={{ color: '#7C7870' }}>المدفوع مقدماً</span>
+                                    <span className="font-bold text-[#2E5A44]">{parseFloat(order.paid_amount || 0).toFixed(2)} ج.م</span>
+                                </div>
+                                <div className="flex justify-between text-sm">
+                                    <span style={{ color: '#7C7870' }}>المتبقي (دين على العميل)</span>
+                                    <span className="font-bold text-[#C0392B]">{(safeParseNumber(order.net_total || order.total) - parseFloat(order.paid_amount || 0)).toFixed(2)} ج.م</span>
+                                </div>
+                            </>
+                        )}
                         {order.profit !== undefined && (
                             <div className="border-t border-dashed border-[#EAE8E2] pt-2 mt-2 flex justify-between">
                                 <span style={{ color: '#2E5A44', fontWeight: 'bold' }}>أرباح الطلب (الفوائد)</span>
@@ -150,6 +173,15 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
     )
 }
 
+// Helper: safely parse a number from a possibly formatted string like "3,025.00 ج.م"
+function safeParseNumber(val) {
+    if (typeof val === 'number') return val;
+    if (!val) return 0;
+    // Remove any non-numeric chars except dot and minus
+    const cleaned = String(val).replace(/[^0-9.\-]/g, '');
+    return parseFloat(cleaned) || 0;
+}
+
 export function buildPrintHTML(order, appSettings = {}) {
     const {
         receipt_name     = '',
@@ -165,15 +197,17 @@ export function buildPrintHTML(order, appSettings = {}) {
     const address = order.customer_address || '';
     const customerPhone = order.customer_phone || order.customer_phone_number || '';
     const products = order.products || order.items || [];
-    const total = parseFloat(order.total || order.total_price || 0);
-    const discount = parseFloat(order.discount || 0);
-    const net_total = parseFloat(order.net_total || order.total_price || 0);
+    const total = safeParseNumber(order.total || order.total_price || 0);
+    const discount = safeParseNumber(order.discount || 0);
+    const net_total = safeParseNumber(order.net_total || order.total_price || 0);
+    const paymentType = order.payment_type || '';
+    const paidAmount = safeParseNumber(order.paid_amount || 0);
 
     const logoHtml = receipt_logo_url
         ? `<img src="${receipt_logo_url}" alt="logo" />`
         : '';
 
-    const rows = products.map(p => {
+    const rows = products.map((p, idx) => {
         const qty = parseFloat(p.quantity || 0);
         const price = parseFloat(p.price || 0);
         const totalPrice = parseFloat(p.total_price || (qty * price));
@@ -182,7 +216,7 @@ export function buildPrintHTML(order, appSettings = {}) {
         const piecesLabel = pieces > 1 ? `<br><small style="color:#777;font-size:11px">(${pieces * qty} قطعة)</small>` : '';
         return `
         <tr>
-            <td style="text-align:right">${p.name}</td>
+            <td style="text-align:right">${idx + 1} - ${p.name}</td>
             <td>${qty}${unitLabel}${piecesLabel}</td>
             <td>${price.toFixed(2)}</td>
             <td>${totalPrice.toFixed(2)}</td>
@@ -263,6 +297,7 @@ export function buildPrintHTML(order, appSettings = {}) {
                 <div><strong>العميل:</strong> ${customer}</div>
                 ${address && address !== '—' ? `<div><strong>العنوان:</strong> ${address}</div>` : ''}
                 ${customerPhone ? `<div><strong>هاتف العميل:</strong> ${customerPhone}</div>` : ''}
+                ${paymentType ? `<div><strong>نوع الدفع:</strong> <span style="font-weight:bold;color:${paymentType === 'آجل' ? '#C0392B' : '#2E5A44'}">${paymentType}</span></div>` : ''}
             </div>
         </div>
         <div class="header-left">
@@ -286,6 +321,11 @@ export function buildPrintHTML(order, appSettings = {}) {
         <div><span>الإجمالي</span><span>${total.toFixed(2)} ج.م</span></div>
         ${discount > 0 ? `<div><span>الخصم</span><span>- ${discount.toFixed(2)} ج.م</span></div>` : ''}
         <div class="net"><span>الصافي</span><span>${net_total.toFixed(2)} ج.م</span></div>
+        ${paymentType ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #ccc;font-size:13px"><span>نوع الدفع</span><span style="font-weight:bold;color:${paymentType === 'آجل' ? '#C0392B' : '#2E5A44'}">${paymentType}</span></div>` : ''}
+        ${paymentType === 'آجل' ? `
+            <div style="margin-top:4px;font-size:13px"><span>المدفوع</span><span style="font-weight:bold;color:#2E5A44">${paidAmount.toFixed(2)} ج.م</span></div>
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #ccc;font-size:15px;font-weight:bold"><span style="color:#C0392B">المتبقي</span><span style="color:#C0392B">${(net_total - paidAmount).toFixed(2)} ج.م</span></div>
+        ` : ''}
     </div>
     <div class="footer">شكراً لتعاملكم معنا</div>
     </body></html>`;

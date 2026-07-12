@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import CartItem from './CartItem'
-import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, Eye, EyeOff } from 'lucide-react'
+import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, Eye, EyeOff, CreditCard, Banknote } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -39,6 +39,8 @@ export default function Cart({
     const [showDropdown, setShowDropdown]         = useState(false)
     const [saveError, setSaveError]               = useState(false)
     const [errorMessage, setErrorMessage]         = useState('')
+    const [paymentType, setPaymentType]           = useState('آجل')
+    const [paidAmount, setPaidAmount]             = useState('')
 
     const dropdownRef = useRef(null)
 
@@ -90,7 +92,8 @@ export default function Cart({
             setTimeout(() => setSaveError(false), 3000)
             return
         }
-        onCompleteOrder?.(selectedCustomer)
+        const paid = paymentType === 'آجل' ? parseFloat(paidAmount || '0') : 0
+        onCompleteOrder?.(selectedCustomer, paymentType, paid)
     }
 
     return (
@@ -249,15 +252,70 @@ export default function Cart({
                         </div>
                     )}
 
+                    {/* ── Payment Type Toggle ── */}
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => setPaymentType('كاش')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 border ${
+                                paymentType === 'كاش'
+                                    ? 'bg-[#2E5A44] text-white border-[#2E5A44] shadow-md'
+                                    : 'bg-white text-[#5C5950] border-[#E2E0DA] hover:bg-[#FAF9F6]'
+                            }`}
+                        >
+                            <Banknote className="w-4 h-4" />
+                            كاش
+                        </button>
+                        <button
+                            onClick={() => setPaymentType('آجل')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 border ${
+                                paymentType === 'آجل'
+                                    ? 'bg-[#C0392B] text-white border-[#C0392B] shadow-md'
+                                    : 'bg-white text-[#5C5950] border-[#E2E0DA] hover:bg-[#FAF9F6]'
+                            }`}
+                        >
+                            <CreditCard className="w-4 h-4" />
+                            آجل
+                        </button>
+                    </div>
+
+                    {/* ── Partial Payment Input (آجل only) ── */}
+                    {paymentType === 'آجل' && (
+                        <div className="bg-[#FFF8F7] border border-[#F5C2C0] rounded-xl p-3 space-y-2 animate-fade-in">
+                            <label className="text-xs font-bold text-[#7C7870] block">
+                                المبلغ المدفوع مقدماً (اختياري)
+                            </label>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max={total}
+                                    value={paidAmount}
+                                    onChange={e => setPaidAmount(e.target.value)}
+                                    placeholder="0.00"
+                                    className="flex-1 px-3 py-2 border border-[#F5C2C0] rounded-lg text-sm focus:outline-none focus:border-[#C0392B] text-right bg-white"
+                                />
+                                <span className="text-xs text-[#9A978F] font-bold">ج.م</span>
+                            </div>
+                            <p className="text-[10px] text-[#9A978F]">
+                                المتبقي كدين: <span className="font-bold text-[#C0392B]">{(total - parseFloat(paidAmount || '0')).toFixed(2)} ج.م</span>
+                            </p>
+                        </div>
+                    )}
+
                     <div className="flex flex-col gap-2">
                         {/* Complete Order Button */}
                         <button
                             onClick={handleCompleteOrder}
                             disabled={isSaving}
-                            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all duration-150 active:scale-95 bg-[#2E5A44] hover:bg-[#234533] text-white disabled:opacity-60"
+                            className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all duration-150 active:scale-95 text-white disabled:opacity-60 ${
+                                paymentType === 'آجل'
+                                    ? 'bg-[#C0392B] hover:bg-[#A93226]'
+                                    : 'bg-[#2E5A44] hover:bg-[#234533]'
+                            }`}
                         >
                             <CheckCircle className="w-4 h-4" />
-                            {isSaving ? 'جاري تسجيل الطلب...' : 'إتمام وتسجيل الطلب'}
+                            {isSaving ? 'جاري تسجيل الطلب...' : paymentType === 'آجل' ? 'إتمام وتسجيل الطلب (آجل)' : 'إتمام وتسجيل الطلب (كاش)'}
                         </button>
 
                         {/* Save Pending Cart Button */}

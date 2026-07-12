@@ -13,6 +13,7 @@ import {
     LogOut,
     Leaf,
     Settings,
+    Wallet,
 } from 'lucide-react'
 
 const navItems = [
@@ -20,6 +21,7 @@ const navItems = [
     { name: 'المنتجات',    icon: Package,         href: '/products' },
     { name: 'التصنيفات',  icon: Layers,          href: '/categories' },
     { name: 'العملاء',    icon: Users,           href: '/customers' },
+    { name: 'حسابات العملاء', icon: Wallet,     href: '/customers-accounts' },
     { name: 'الطلبات',    icon: ClipboardList,   href: '/orders' },
     { name: 'الموردين',   icon: Truck,           href: '/suppliers' },
     { name: 'الإحصائيات', icon: BarChart3,       href: '/statistics' },

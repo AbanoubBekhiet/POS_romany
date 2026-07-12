@@ -82,7 +82,7 @@ function ReceivedOrderCard({ order }) {
                                         <Package className="w-3 h-3" style={{ color: '#2E5A44' }} />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-bold" style={{ color: '#1A2D23' }}>{item.product_name}</p>
+                                        <p className="text-xs font-bold" style={{ color: '#1A2D23' }}>{i + 1} - {item.product_name}</p>
                                         <p className="text-[10px]" style={{ color: '#9A978F' }}>
                                             {item.quantity} × {parseFloat(item.price).toFixed(2)} ج.م
                                         </p>

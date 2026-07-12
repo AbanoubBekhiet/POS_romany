@@ -61,6 +61,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/customers/{customer}', [CustomersController::class, 'update'])->name('customers.update');
     Route::delete('/customers/{customer}', [CustomersController::class, 'destroy'])->name('customers.destroy');
 
+    Route::get('/customers-accounts', [CustomersController::class, 'accountsIndex'])->name('customers.accounts');
+    Route::get('/customers/{customer}/account', [CustomersController::class, 'accountDetails'])->name('customers.account');
+    Route::post('/customers/{customer}/transaction', [CustomersController::class, 'addTransaction'])->name('customers.transaction');
+
     Route::get('/categories', [CategoriesController::class, 'index'])->name('categories');
     Route::post('/categories', [CategoriesController::class, 'store'])->name('categories.store');
     Route::put('/categories/{category}', [CategoriesController::class, 'update'])->name('categories.update');

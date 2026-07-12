@@ -247,7 +247,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     }
 
     // ── Complete order (creates order, reduces stock) ─────────────────
-    const handleCompleteOrder = (customer) => {
+    const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0) => {
         if (cart.length === 0 || isSaving) return
 
         const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
@@ -261,6 +261,8 @@ export default function POSIndex({ products: paginationData, categories, custome
                 price: item.price
             })),
             total_price: parseFloat(total.toFixed(2)),
+            payment_type: paymentType,
+            paid_amount: paymentType === 'آجل' ? paidAmount : 0,
         }, {
             preserveState: true,
             preserveScroll: true,
@@ -517,7 +519,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                                 <tbody>
                                     {receipt.items.map((item, idx) => (
                                         <tr key={idx} className="border-b border-[#eee]">
-                                            <td className="py-2 px-1 text-right text-[#111]">{item.name}</td>
+                                            <td className="py-2 px-1 text-right text-[#111]">{idx + 1} - {item.name}</td>
                                             <td className="py-2 px-1 text-center text-[#111]">
                                                 {item.quantity}{item.unit ? ' ' + item.unit : ''}
                                                 {parseInt(item.number_of_items_in_unit || 0) > 1 && (
@@ -542,6 +544,18 @@ export default function POSIndex({ products: paginationData, categories, custome
                                 إجمالي الوحدات: <strong>{receipt.items.reduce((sum, item) => sum + parseFloat(item.quantity || 0), 0)}</strong>
                             </div>
 
+                            {/* Payment Type */}
+                            {receipt.payment_type && (
+                                <div className="py-2 border-t border-dashed border-[#ccc] text-sm text-right mb-2 flex justify-between items-center">
+                                    <span className="text-[#555]">نوع الدفع</span>
+                                    <span className={`font-bold text-sm px-3 py-1 rounded-lg ${
+                                        receipt.payment_type === 'آجل'
+                                            ? 'bg-[#FDEEEC] text-[#C0392B] border border-[#F5C2C0]'
+                                            : 'bg-[#EAF6EE] text-[#2E5A44] border border-[#B7E1C5]'
+                                    }`}>{receipt.payment_type}</span>
+                                </div>
+                            )}
+
                             {/* Summary / Totals */}
                             <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
                                 <div className="flex justify-between">
@@ -558,6 +572,18 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     <span className="text-[#1A2D23]">الصافي</span>
                                     <span className="text-[#2E5A44]">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
                                 </div>
+                                {receipt.payment_type === 'آجل' && (
+                                    <>
+                                        <div className="flex justify-between text-sm pt-1">
+                                            <span className="text-[#2E5A44] font-semibold">المدفوع</span>
+                                            <span className="font-bold text-[#2E5A44]">{parseFloat(receipt.paid_amount || 0).toFixed(2)} ج.م</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm border-t border-dashed border-[#ccc] pt-2 mt-1">
+                                            <span className="text-[#C0392B] font-bold">المتبقي</span>
+                                            <span className="font-bold text-[#C0392B] text-base">{(parseFloat(receipt.net_total || receipt.total_price || 0) - parseFloat(receipt.paid_amount || 0)).toFixed(2)} ج.م</span>
+                                        </div>
+                                    </>
+                                )}
                             </div>
 
                             {/* Footer Note */}

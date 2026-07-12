@@ -104,7 +104,7 @@ function OrderCard({ order }) {
                                             <Package className="w-3 h-3" style={{ color: '#2E5A44' }} />
                                         </div>
                                         <div>
-                                            <p className="text-xs font-bold" style={{ color: '#1A2D23' }}>{p.name}</p>
+                                            <p className="text-xs font-bold" style={{ color: '#1A2D23' }}>{i + 1} - {p.name}</p>
                                             <p className="text-[10px]" style={{ color: '#9A978F' }}>
                                                 {p.quantity} {p.unit || ''} × {p.price.toFixed(2)} ج.م
                                                 {p.returned_qty > 0 && <span className="text-amber-600 mr-1">· مُرجع: {p.returned_qty}</span>}
