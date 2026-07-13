@@ -26,3 +26,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /stitch_comprehensive_inventory_management_system
+
+nativephp/electron
+!/nativephp/electron/electron-plugin/src/index.ts
+!/nativephp/electron/electron-plugin/dist/index.js
