@@ -17,13 +17,22 @@ export default function OrdersIndex({
     const { flash, appSettings } = usePage().props
     const [alert, setAlert] = useState(null)
 
-    const printOrder = (order) => {
-        const html = buildPrintHTML(order, appSettings || {})
-        const w = window.open('', '_blank', 'width=800,height=700')
-        w.document.write(html)
-        w.document.close()
-        w.focus()
-        setTimeout(() => { w.print(); w.close() }, 400)
+    const printOrder = async (order) => {
+        setLoadingDetails(true)
+        try {
+            const res = await fetch(`/orders/${order.raw_id}`, { headers: { Accept: 'application/json' } })
+            const json = await res.json()
+            const html = buildPrintHTML(json.order, appSettings || {})
+            const w = window.open('', '_blank', 'width=800,height=700')
+            w.document.write(html)
+            w.document.close()
+            w.focus()
+            setTimeout(() => { w.print(); w.close() }, 400)
+        } catch {
+            setAlert({ type: 'error', message: 'تعذر تحميل تفاصيل الطلب للطباعة' })
+        } finally {
+            setLoadingDetails(false)
+        }
     }
 
     // Modals

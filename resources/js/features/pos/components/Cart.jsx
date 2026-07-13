@@ -148,8 +148,23 @@ export default function Cart({
                         }`}
                     >
                         <User className="w-4 h-4 text-[#9A978F] flex-shrink-0" />
-                        <span className={`flex-1 text-right font-semibold ${selectedCustomer ? 'text-[#1A2D23]' : 'text-[#9A978F]'}`}>
-                            {selectedCustomer ? selectedCustomer.name : 'اختر العميل...'}
+                        <span className={`flex-1 text-right font-semibold flex items-center justify-between ${selectedCustomer ? 'text-[#1A2D23]' : 'text-[#9A978F]'}`}>
+                            {selectedCustomer ? (
+                                <>
+                                    <span>{selectedCustomer.name}</span>
+                                    <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${
+                                        selectedCustomer.balance > 0
+                                            ? 'bg-[#FDEEEC] text-[#C0392B]'
+                                            : selectedCustomer.balance < 0
+                                                ? 'bg-[#EAF6EE] text-[#2E5A44]'
+                                                : 'bg-[#FAF9F6] text-[#7C7870]'
+                                    }`}>
+                                        رصيد: {selectedCustomer.balance > 0 ? `${selectedCustomer.balance.toFixed(2)} ج.م (عليه)` : selectedCustomer.balance < 0 ? `${Math.abs(selectedCustomer.balance).toFixed(2)} - ج.م (له)` : '0.00 ج.م'}
+                                    </span>
+                                </>
+                            ) : (
+                                <span>اختر العميل...</span>
+                            )}
                         </span>
                         {selectedCustomer ? (
                             <button onClick={clearCustomer} className="p-0.5 rounded hover:bg-[#EAE8E2]">
@@ -195,12 +210,23 @@ export default function Cart({
                                         <button
                                             key={c.id}
                                             onClick={() => selectCustomer(c)}
-                                            className="w-full text-right px-3 py-2.5 text-sm hover:bg-[#FAF9F6] transition-colors flex items-center gap-2 border-b border-[#F9F7F4] last:border-0"
+                                            className="w-full text-right px-3 py-2.5 text-sm hover:bg-[#FAF9F6] transition-colors flex items-center justify-between gap-2 border-b border-[#F9F7F4] last:border-0"
                                         >
-                                            <div className="w-6 h-6 rounded-full bg-[#D5E6DC] flex items-center justify-center flex-shrink-0">
-                                                <User className="w-3 h-3 text-[#2E5A44]" />
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-6 h-6 rounded-full bg-[#D5E6DC] flex items-center justify-center flex-shrink-0">
+                                                    <User className="w-3 h-3 text-[#2E5A44]" />
+                                                </div>
+                                                <span className="text-[#1A2D23] font-medium">{c.name}</span>
                                             </div>
-                                            <span className="text-[#1A2D23] font-medium">{c.name}</span>
+                                            <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${
+                                                c.balance > 0
+                                                    ? 'bg-[#FDEEEC] text-[#C0392B]'
+                                                    : c.balance < 0
+                                                        ? 'bg-[#EAF6EE] text-[#2E5A44]'
+                                                        : 'bg-[#FAF9F6] text-[#7C7870]'
+                                            }`}>
+                                                {c.balance > 0 ? `${c.balance.toFixed(2)} ج.م (عليه)` : c.balance < 0 ? `${Math.abs(c.balance).toFixed(2)} - ج.م (له)` : '0.00 ج.م'}
+                                            </span>
                                         </button>
                                     ))
                                 )}

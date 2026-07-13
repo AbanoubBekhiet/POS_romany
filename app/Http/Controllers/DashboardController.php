@@ -53,21 +53,27 @@ class DashboardController extends Controller
             ]);
 
         // ── Recent orders (last 8) ────────────────────────────────────────────
-        $recentOrders = Order::with(['user', 'products'])
+        $recentOrders = Order::with(['user.profile', 'products'])
             ->latest()
             ->limit(8)
             ->get()
             ->map(fn($order) => [
-                'id'            => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
-                'raw_id'        => $order->id,
-                'customer'      => $order->user?->name ?? 'غير معروف',
-                'items'         => $order->products->count(),
-                'total'         => number_format($order->total_price, 2) . ' ج.م',
-                'discount'      => (float) ($order->discount ?? 0),
-                'net_total'     => number_format(max(0, $order->total_price - ($order->discount ?? 0)), 2) . ' ج.م',
-                'return_status' => $order->return_status,
-                'profit'        => (float) ($order->profit ?? 0),
-                'date'          => $order->created_at?->diffForHumans() ?? '—',
+                'id'               => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'raw_id'           => $order->id,
+                'customer'         => $order->user?->name ?? 'غير معروف',
+                'customer_address' => $order->user?->profile?->address ?? '',
+                'customer_phone'   => $order->user?->profile?->phone_number ?? '',
+                'items'            => $order->products->count(),
+                'total'            => number_format(floatval($order->total_price), 2) . ' ج.م',
+                'discount'         => floatval($order->discount ?? 0),
+                'net_total'        => number_format(max(0, floatval($order->total_price) - floatval($order->discount ?? 0)), 2) . ' ج.م',
+                'return_status'    => $order->return_status,
+                'payment_type'     => $order->payment_type ?? 'كاش',
+                'paid_amount'      => floatval($order->paid_amount ?? 0),
+                'profit'           => floatval($order->profit ?? 0),
+                'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'previous_balance' => floatval($order->previous_balance ?? 0),
+                'credit_used'      => floatval($order->credit_used ?? 0),
             ]);
 
         return Inertia::render('dashboard/Index', [

@@ -476,7 +476,17 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     <p className="text-xs text-[#555]">فاتورة بيع</p>
                                     <div className="text-xs space-y-1 mt-2 text-[#333]">
                                         <div><strong>التاريخ:</strong> {receipt.date}</div>
-                                        <div><strong>العميل:</strong> {receipt.customer_name}</div>
+                                        <div className="flex items-center gap-1">
+                                            <strong>العميل:</strong>
+                                            <span>{receipt.customer_name}</span>
+                                            {parseFloat(receipt.previous_balance || 0) !== 0 && (
+                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                                    parseFloat(receipt.previous_balance || 0) > 0 ? 'bg-[#FDEEEC] text-[#C0392B]' : 'bg-[#EAF6EE] text-[#2E5A44]'
+                                                }`}>
+                                                    (رصيد سابق: {parseFloat(receipt.previous_balance || 0) > 0 ? `${parseFloat(receipt.previous_balance).toFixed(2)} ج.م` : `${Math.abs(parseFloat(receipt.previous_balance)).toFixed(2)} - ج.م`})
+                                                </span>
+                                            )}
+                                        </div>
                                         {receipt.customer_address && receipt.customer_address !== '—' && (
                                             <div><strong>العنوان:</strong> {receipt.customer_address}</div>
                                         )}
@@ -569,21 +579,69 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     </div>
                                 )}
                                 <div className="flex justify-between border-t border-[#ccc] pt-2 font-bold text-lg">
-                                    <span className="text-[#1A2D23]">الصافي</span>
+                                    <span className="text-[#1A2D23]">صافي الطلب</span>
                                     <span className="text-[#2E5A44]">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
                                 </div>
-                                {receipt.payment_type === 'آجل' && (
+
+                                {/* Customer balance details */}
+                                {(parseFloat(receipt.previous_balance || 0) !== 0 || parseFloat(receipt.credit_used || 0) > 0) && (
                                     <>
-                                        <div className="flex justify-between text-sm pt-1">
-                                            <span className="text-[#2E5A44] font-semibold">المدفوع</span>
-                                            <span className="font-bold text-[#2E5A44]">{parseFloat(receipt.paid_amount || 0).toFixed(2)} ج.م</span>
+                                        <div className="flex justify-between text-sm pt-1 border-t border-dashed border-[#ccc]">
+                                            <span className="text-[#555]">رصيد الحساب السابق</span>
+                                            {parseFloat(receipt.previous_balance || 0) > 0 ? (
+                                                <span className="font-semibold text-[#C0392B]">
+                                                    {parseFloat(receipt.previous_balance).toFixed(2)} ج.م (دين)
+                                                </span>
+                                            ) : parseFloat(receipt.previous_balance || 0) < 0 ? (
+                                                <span className="font-semibold text-[#2E5A44]">
+                                                    {Math.abs(parseFloat(receipt.previous_balance)).toFixed(2)} - ج.م (دائن)
+                                                </span>
+                                            ) : (
+                                                <span className="font-semibold text-[#555]">0.00 ج.م</span>
+                                            )}
                                         </div>
-                                        <div className="flex justify-between text-sm border-t border-dashed border-[#ccc] pt-2 mt-1">
-                                            <span className="text-[#C0392B] font-bold">المتبقي</span>
-                                            <span className="font-bold text-[#C0392B] text-base">{(parseFloat(receipt.net_total || receipt.total_price || 0) - parseFloat(receipt.paid_amount || 0)).toFixed(2)} ج.م</span>
-                                        </div>
+                                        {parseFloat(receipt.credit_used || 0) > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-[#555]">رصيد دائن مستخدم للخصم</span>
+                                                <span className="font-bold text-[#2E5A44]">
+                                                    {parseFloat(receipt.credit_used).toFixed(2)} - ج.م
+                                                </span>
+                                            </div>
+                                        )}
                                     </>
                                 )}
+
+                                <div className="flex justify-between text-sm pt-1 border-t border-[#eee]">
+                                    <span className="text-[#555]">المبلغ المدفوع</span>
+                                    <span className="font-bold text-[#2E5A44]">{parseFloat(receipt.paid_amount || 0).toFixed(2)} ج.م</span>
+                                </div>
+
+                                {/* Final balance after this order */}
+                                <div className="flex justify-between text-sm border-t border-dashed border-[#ccc] pt-2 mt-1">
+                                    <span className="text-[#1A2D23] font-bold">رصيد الحساب بعد الطلب</span>
+                                    {(() => {
+                                        const prevBal = parseFloat(receipt.previous_balance || 0);
+                                        const netTotal = parseFloat(receipt.net_total || receipt.total_price || 0);
+                                        const paidAmt = parseFloat(receipt.paid_amount || 0);
+                                        const finalBal = prevBal + netTotal - paidAmt;
+
+                                        if (finalBal > 0) {
+                                            return (
+                                                <span className="font-bold text-[#C0392B] text-base">
+                                                    {finalBal.toFixed(2)} ج.م (دين متبقي)
+                                                </span>
+                                            );
+                                        } else if (finalBal < 0) {
+                                            return (
+                                                <span className="font-bold text-[#2E5A44] text-base">
+                                                    {Math.abs(finalBal).toFixed(2)} - ج.م (رصيد دائن)
+                                                </span>
+                                            );
+                                        } else {
+                                            return <span className="font-bold text-[#555]">0.00 ج.م</span>;
+                                        }
+                                    })()}
+                                </div>
                             </div>
 
                             {/* Footer Note */}

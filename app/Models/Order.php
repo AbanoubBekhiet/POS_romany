@@ -16,6 +16,8 @@ class Order extends Model
         'payment_type',
         'paid_amount',
         'profit',
+        'previous_balance',
+        'credit_used',
     ];
 
     public function user()

@@ -6,7 +6,7 @@ return [
      * It is used to determine if the app needs to be updated.
      * Increment this value every time you release a new version of your app.
      */
-    'version' => env('NATIVEPHP_APP_VERSION', '1.0.1'),
+    'version' => env('NATIVEPHP_APP_VERSION', '1.0.2'),
 
     /**
      * The ID of your application. This should be a unique identifier
@@ -115,12 +115,11 @@ return [
         'providers' => [
             'github' => [
                 'driver' => 'github',
-                'repo' => 'POS',
-                'owner' => 'AbanoubBekhiet',
-                'token' => env('GITHUB_TOKEN'),
+                'repo' => env('GITHUB_REPO', 'POS'),
+                'owner' => env('GITHUB_OWNER', 'AbanoubBekhiet'),
+                'token' => env('GH_TOKEN'),
                 'vPrefixedTagName' => env('GITHUB_V_PREFIXED_TAG_NAME', true),
                 'private' => env('GITHUB_PRIVATE', false),
-                'autoupdate_token' => env('GITHUB_AUTOUPDATE_TOKEN'), // Read-only token used by the updater for private repos
                 'channel' => env('GITHUB_CHANNEL', 'latest'),
                 'releaseType' => env('GITHUB_RELEASE_TYPE', 'release'),
             ],
@@ -169,6 +168,7 @@ return [
      * Define your own scripts to run before and after the build process.
      */
     'prebuild' => [
+        'composer install --no-dev --optimize-autoloader',
         'npm run build',
         'php artisan optimize',
     ],

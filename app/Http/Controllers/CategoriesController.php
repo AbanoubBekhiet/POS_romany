@@ -17,11 +17,12 @@ class CategoriesController extends Controller
         }
         
         $categories = $query->get()->map(function($category) {
-            $mediaUrl = $category->getFirstMediaUrl('categories');
+            $media = $category->getFirstMedia('categories');
+            $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
                 'id' => $category->id,
                 'name' => $category->name,
-                'image_url' => $mediaUrl ? parse_url($mediaUrl, PHP_URL_PATH) : null,
+                'image_url' => $imageUrl,
                 'products_count' => $category->products()->count(),
             ];
         });

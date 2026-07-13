@@ -18,10 +18,17 @@ class posController extends Controller
 {
     public function pos(Request $request)
     {
-        $customers = User::where('role', 'customer')->get(['id', 'name']);
+        $customers = User::where('role', 'customer')
+            ->withSum('transactions as balance', 'amount')
+            ->get()
+            ->map(fn($c) => [
+                'id'      => $c->id,
+                'name'    => $c->name,
+                'balance' => floatval($c->balance ?? 0)
+            ]);
         $categories = Category::all();
 
-        $productQuery = Product::with('category');
+        $productQuery = Product::with(['category', 'media']);
 
         if ($request->filled('query')) {
             $productQuery->where('name', 'like', '%' . $request->input('query') . '%');
@@ -33,6 +40,8 @@ class posController extends Controller
 
         $products = $productQuery->cursorPaginate(20)->withQueryString();
         $products->getCollection()->transform(function ($product) {
+            $media = $product->getFirstMedia('products');
+            $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
                 'id'                       => $product->id,
                 'name'                     => $product->name,
@@ -42,6 +51,7 @@ class posController extends Controller
                 'unit'                     => $product->unit,
                 'number_of_items_in_unit'  => intval($product->number_of_items_in_unit),
                 'category_name'            => optional($product->category)->name ?? 'بدون قسم',
+                'image_url'                => $imageUrl,
             ];
         });
 
@@ -229,16 +239,30 @@ class posController extends Controller
                 }
             }
 
+            // Calculate previous balance
+            $previousBalance = floatval(CustomerTransaction::where('user_id', $request->customer_id)->sum('amount'));
+            $totalPrice = floatval($request->total_price);
+            $creditUsed = 0;
+
+            if ($previousBalance < 0) {
+                $credit = abs($previousBalance);
+                $creditUsed = min($totalPrice, $credit);
+            }
+
+            $netToPay = $totalPrice - $creditUsed;
+
             // Create Order
             $firstProduct = $request->items[0];
 
             $order = Order::create([
-                'user_id'      => $request->customer_id,
-                'product_id'   => $firstProduct['id'],
-                'total_price'  => $request->total_price,
-                'status'       => 'completed',
-                'payment_type' => $request->payment_type,
-                'paid_amount'  => $request->payment_type === 'آجل' ? $paidAmount : $request->total_price,
+                'user_id'          => $request->customer_id,
+                'product_id'       => $firstProduct['id'],
+                'total_price'      => $request->total_price,
+                'status'           => 'completed',
+                'payment_type'     => $request->payment_type,
+                'paid_amount'      => $request->payment_type === 'آجل' ? $paidAmount : $netToPay,
+                'previous_balance' => $previousBalance,
+                'credit_used'      => $creditUsed,
             ]);
 
             // Save order items & deduct stock
@@ -276,11 +300,19 @@ class posController extends Controller
             // Update order profit
             $order->update(['profit' => $totalProfit - floatval($order->discount ?? 0)]);
 
-            // If payment type is آجل (credit), create transaction(s)
-            if ($request->payment_type === 'آجل') {
-                $orderLabel = '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
-                $totalPrice = floatval($request->total_price);
+            $orderLabel = '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
 
+            // Record transaction(s)
+            if ($request->payment_type === 'كاش') {
+                if ($creditUsed > 0) {
+                    CustomerTransaction::create([
+                        'user_id'     => $request->customer_id,
+                        'order_id'    => $order->id,
+                        'amount'      => $creditUsed, // Positive debit because we are using/reducing their credit (which was negative)
+                        'description' => 'استهلاك رصيد دائن سابق - طلب ' . $orderLabel,
+                    ]);
+                }
+            } else {
                 // Record the full invoice as debt (positive = customer owes)
                 CustomerTransaction::create([
                     'user_id'     => $request->customer_id,
@@ -303,17 +335,19 @@ class posController extends Controller
 
             // Save receipt details for frontend print modal
             $completedOrderDetails = [
-                'order_number'      => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'order_number'      => $orderLabel,
                 'customer_name'     => $customer->name,
                 'customer_address'  => $customer->profile?->address ?? '',
                 'customer_phone'    => $customer->profile?->phone_number ?? '',
                 'date'              => now()->locale('ar')->translatedFormat('j F Y g:i a'),
                 'items'             => $receiptItems,
-                'total_price'       => floatval($request->total_price),
+                'total_price'       => $totalPrice,
                 'discount'          => floatval($order->discount ?? 0),
-                'net_total'         => floatval($order->net_total ?? $request->total_price),
+                'net_total'         => $totalPrice - floatval($order->discount ?? 0),
                 'payment_type'      => $request->payment_type,
-                'paid_amount'       => $paidAmount,
+                'paid_amount'       => $request->payment_type === 'آجل' ? $paidAmount : $netToPay,
+                'previous_balance'  => $previousBalance,
+                'credit_used'       => $creditUsed,
             ];
 
             DB::commit();

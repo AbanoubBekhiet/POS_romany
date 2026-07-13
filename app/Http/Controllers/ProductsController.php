@@ -31,7 +31,8 @@ class ProductsController extends Controller
         $paginator = $query->latest()->simplePaginate(18);
         
         $products = collect($paginator->items())->map(function($product) {
-            $mediaUrl = $product->getFirstMediaUrl('products');
+            $media = $product->getFirstMedia('products');
+            $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
                 'id'                    => $product->id,
                 'name'                  => $product->name,
@@ -43,7 +44,7 @@ class ProductsController extends Controller
                 'number_of_items_in_unit' => intval($product->number_of_items_in_unit),
                 'category_id'           => $product->category_id,
                 'category_name'         => $product->category ? $product->category->name : 'بدون قسم',
-                'image_url'             => $mediaUrl ? parse_url($mediaUrl, PHP_URL_PATH) : null,
+                'image_url'             => $imageUrl,
             ];
         });
         

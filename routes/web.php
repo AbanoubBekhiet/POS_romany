@@ -86,3 +86,20 @@ Route::middleware('auth')->group(function () {
     Route::post('/statistics/verify-admin', [StatisticsController::class, 'verifyAdmin'])->name('statistics.verify-admin');
     Route::get('/statistics/range', [StatisticsController::class, 'range'])->name('statistics.range');
 });
+
+Route::get('/app-storage/{id}/{filename}', function ($id, $filename) {
+    $path = $id . '/' . $filename;
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    
+    if (!$disk->exists($path)) {
+        abort(404);
+    }
+
+    $file = $disk->get($path);
+    $mime = $disk->mimeType($path);
+
+    return response($file, 200)
+        ->header('Content-Type', $mime)
+        ->header('Cache-Control', 'public, max-age=86400');
+})->name('app-storage.show');
+
