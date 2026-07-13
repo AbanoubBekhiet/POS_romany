@@ -5,32 +5,49 @@ namespace App\Providers;
 use Native\Desktop\Facades\Window;
 use Native\Desktop\Contracts\ProvidesPhpIni;
 use Native\Desktop\Facades\AutoUpdater;
+use Native\Desktop\Facades\Notification;
+use Native\Desktop\Events\AutoUpdater\UpdateAvailable;
+use Native\Desktop\Events\AutoUpdater\UpdateDownloaded;
+use Illuminate\Support\Facades\Event;
 
 class NativeAppServiceProvider implements ProvidesPhpIni
 {
-    /**
-     * Executed once the native application has been booted.
-     * Use this method to open windows, register global shortcuts, etc.
-     */
     public function boot(): void
     {
-        
+        $this->registerUpdateListeners();
+
         if (config('nativephp.updater.enabled')) {
             AutoUpdater::checkForUpdates();
         }
-        
 
         Window::open()
             ->width(800)
             ->height(600);
     }
 
-    /**
-     * Return an array of php.ini directives to be set.
-     */
+    protected function registerUpdateListeners(): void
+    {
+        Event::listen(UpdateAvailable::class, function (UpdateAvailable $event) {
+            Notification::new()
+                ->title('Update Found!')
+                ->message("Version {$event->version} is downloading in the background...")
+                ->show();
+
+            AutoUpdater::downloadUpdate();
+        });
+
+        Event::listen(UpdateDownloaded::class, function (UpdateDownloaded $event) {
+            Notification::new()
+                ->title('Update Ready')
+                ->message('Restarting application to apply updates...')
+                ->show();
+
+            AutoUpdater::quitAndInstall();
+        });
+    }
+
     public function phpIni(): array
     {
-        return [
-        ];
+        return [];
     }
 }

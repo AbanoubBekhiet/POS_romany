@@ -13,7 +13,7 @@ class SettingsController extends Controller
     {
         $receiptName    = Setting::get('receipt_name', 'أبو الدهب');
         $receiptLogoVal = Setting::get('receipt_logo');
-        $receiptLogoUrl = $receiptLogoVal ? asset('storage/' . $receiptLogoVal) : null;
+        $receiptLogoUrl = $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null;
         $receiptSize    = Setting::get('receipt_size', 'A4');
         $phone1         = Setting::get('phone1', '');
         $phone2         = Setting::get('phone2', '');

@@ -64,7 +64,7 @@ class HandleInertiaRequests extends Middleware
             $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
             return [
                 'receipt_name'     => $receiptName,
-                'receipt_logo_url' => $receiptLogoVal ? asset('storage/' . $receiptLogoVal) : null,
+                'receipt_logo_url' => $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null,
                 'receipt_size'     => $receiptSize,
                 'phone1'           => $phone1,
                 'phone2'           => $phone2,
