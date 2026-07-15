@@ -16,10 +16,10 @@ class NativeAppServiceProvider implements ProvidesPhpIni
     {
         $this->registerUpdateListeners();
 
-        if (config('nativephp.updater.enabled')) {
+        if (config('nativephp.updater.enabled') && app()->environment('production')) {
             AutoUpdater::checkForUpdates();
         }
-
+        
         Window::open()
             ->width(800)
             ->height(600);

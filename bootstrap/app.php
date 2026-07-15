@@ -6,6 +6,10 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use App\Http\Middleware\HandleInertiaRequests;
 
+if (empty($_ENV['NATIVEPHP_DATABASE_PATH']) && empty($_ENV['NATIVEPHP_RUNNING'])) {
+    $_ENV['NATIVEPHP_DATABASE_PATH'] = dirname(__DIR__) . '/database/nativephp.sqlite';
+}
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

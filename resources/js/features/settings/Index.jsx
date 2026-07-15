@@ -114,7 +114,7 @@ export default function SettingsIndex({ settings = {} }) {
                         <div style={{ borderTop: '1px solid #EAE8E2' }} />
 
                         {/* Phone Numbers */}
-                        {/* <div>
+                        <div>
                             <label className="flex items-center gap-2 text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
                                 <Phone className="w-4 h-4" style={{ color: '#2E5A44' }} />
                                 أرقام التواصل
@@ -150,7 +150,7 @@ export default function SettingsIndex({ settings = {} }) {
                                     />
                                 </div>
                             </div>
-                        </div> */}
+                        </div>
 
                         {/* Divider */}
                         <div style={{ borderTop: '1px solid #EAE8E2' }} />

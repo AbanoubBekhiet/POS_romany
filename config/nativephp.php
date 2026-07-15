@@ -6,7 +6,7 @@ return [
      * It is used to determine if the app needs to be updated.
      * Increment this value every time you release a new version of your app.
      */
-    'version' => env('NATIVEPHP_APP_VERSION', '1.0.4'),
+    'version' => env('NATIVEPHP_APP_VERSION', '1.0.2'),
 
     /**
      * The ID of your application. This should be a unique identifier
@@ -27,6 +27,7 @@ return [
     'deeplink_scheme' => env('NATIVEPHP_DEEPLINK_SCHEME'),
 
     /**
+     * 
      * The author of your application.
      */
     'author' => env('NATIVEPHP_APP_AUTHOR'),
@@ -39,7 +40,7 @@ return [
     /**
      * The description of your application.
      */
-    'description' => env('NATIVEPHP_APP_DESCRIPTION', 'An awesome app built with NativePHP'),
+    'description' => env('NATIVEPHP_APP_DESCRIPTION', 'Abu eldahab POS system by abanoub bekhiet'),
 
     /**
      * The Website of your application.
@@ -110,25 +111,25 @@ return [
          * Supported: "github", "s3", "spaces"
          * Note: The "s3" provider is compatible with S3-compatible services like Cloudflare R2.
          */
-        'default' => env('NATIVEPHP_UPDATER_PROVIDER', 'github'),
+        'default' => env('NATIVEPHP_UPDATER_PROVIDER', 's3'),
 
         'providers' => [
-            'github' => [
-                'driver' => 'github',
-                'repo' => env('GITHUB_REPO', 'POS'),
-                'owner' => env('GITHUB_OWNER', 'AbanoubBekhiet'),
-                'token' => env('GH_TOKEN'),
-                'vPrefixedTagName' => env('GITHUB_V_PREFIXED_TAG_NAME', true),
-                'private' => env('GITHUB_PRIVATE', false),
-                'channel' => env('GITHUB_CHANNEL', 'latest'),
-                'releaseType' => env('GITHUB_RELEASE_TYPE', 'release'),
-            ],
+            // 'github' => [
+            //     'driver' => 's3',
+            //     'repo' => env('GITHUB_REPO', 'POS'),
+            //     'owner' => env('GITHUB_OWNER', 'AbanoubBekhiet'),
+            //     'token' => env('GH_TOKEN'),
+            //     'vPrefixedTagName' => env('GITHUB_V_PREFIXED_TAG_NAME', true),
+            //     'private' => env('GITHUB_PRIVATE', true),
+            //     'channel' => env('GITHUB_CHANNEL', 'latest'),
+            //     'releaseType' => env('GITHUB_RELEASE_TYPE', 'release'),
+            // ],
 
             's3' => [
                 'driver' => 's3',
                 'key' => env('AWS_ACCESS_KEY_ID'),
                 'secret' => env('AWS_SECRET_ACCESS_KEY'),
-                'region' => env('AWS_DEFAULT_REGION'),
+                'region' => env('AWS_DEFAULT_REGION', 'auto'),
                 'bucket' => env('AWS_BUCKET'),
                 'endpoint' => env('AWS_ENDPOINT'),
                 'path' => env('NATIVEPHP_UPDATER_PATH', null),
