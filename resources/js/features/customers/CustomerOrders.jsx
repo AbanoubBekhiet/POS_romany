@@ -282,16 +282,7 @@ export default function CustomerOrders({
                     </div>
                 </div>
 
-                {/* Total Statistics */}
-                <div className="mb-4" dir="rtl">
-                    <SectionTitle sub="إجمالي المؤشرات منذ بدء التعامل">الإحصائيات الكلية</SectionTitle>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <StatCard title="إجمالي الطلبات"    value={stats.total?.orders_count   ?? '—'} icon={ShoppingBag} accent="#2E5A44" bg="#EEF4F1" />
-                        <StatCard title="إجمالي المبيعات"   value={stats.total?.total_sales    ?? '—'} icon={DollarSign}  accent="#7C3AED" bg="#EDE9FE" />
-                        <StatCard title="إجمالي الأرباح"    value={stats.total?.total_profit   ?? '—'} icon={TrendingUp}  accent="#059669" bg="#D1FAE5" />
-                        <StatCard title="إجمالي الخصومات"  value={stats.total?.total_discount ?? '—'} icon={Tag}         accent="#D97706" bg="#FEF3C7" />
-                    </div>
-                </div>
+
 
                 {/* Custom Period Statistics */}
                 <div className="mb-4" dir="rtl">

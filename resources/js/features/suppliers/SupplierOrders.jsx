@@ -43,7 +43,16 @@ function ReceivedOrderCard({ order }) {
                     <span className="text-sm font-bold" style={{ color: '#2E5A44' }}>
                         طلب وارد #{order.id}
                     </span>
-                    <span className="text-xs" style={{ color: '#9A978F' }}>{order.created_at}</span>
+                    <div className="flex items-center gap-2">
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            order.payment_type === 'cash'
+                                ? 'bg-[#EEF4F1] text-[#2E5A44]'
+                                : 'bg-[#FDEEEC] text-[#C0392B]'
+                        }`}>
+                            {order.payment_type === 'cash' ? '💵 كاش' : '📋 آجل'}
+                        </span>
+                        <span className="text-xs" style={{ color: '#9A978F' }}>{order.created_at}</span>
+                    </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-3">
@@ -56,6 +65,7 @@ function ReceivedOrderCard({ order }) {
                         <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B8B5AE' }}>الإجمالي</p>
                     </div>
                 </div>
+
 
                 {order.notes && (
                     <p className="text-xs mb-2 text-center" style={{ color: '#9A978F' }}>ملاحظة: {order.notes}</p>
@@ -235,16 +245,7 @@ export default function SupplierOrders({
                     </div>
                 </div>
 
-                {/* Total Statistics */}
-                <div className="mb-4" dir="rtl">
-                    <SectionTitle sub="إجمالي مؤشرات المشتريات من هذا المورد">الإحصائيات الكلية</SectionTitle>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <StatCard title="إجمالي الطلبات"       value={stats.total?.orders_count    ?? '—'} icon={ShoppingCart} accent="#2E5A44" bg="#EEF4F1" />
-                        <StatCard title="إجمالي المشتريات"      value={stats.total?.total_spent     ?? '—'} icon={DollarSign}   accent="#7C3AED" bg="#EDE9FE" />
-                        <StatCard title="إجمالي الوحدات"        value={stats.total?.total_items     ?? '—'} icon={Package}      accent="#0D9488" bg="#CCFBF1" />
-                        <StatCard title="متوسط قيمة الطلب"     value={stats.total?.avg_order_value ?? '—'} icon={BarChart3}    accent="#D97706" bg="#FEF3C7" />
-                    </div>
-                </div>
+
 
                 {/* Custom Period Statistics */}
                 <div className="mb-4" dir="rtl">

@@ -10,6 +10,7 @@ class ReceivedOrder extends Model
         'supplier_id',
         'total_price',
         'notes',
+        'payment_type',
     ];
 
     public function supplier()

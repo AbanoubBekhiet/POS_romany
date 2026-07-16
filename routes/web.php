@@ -79,6 +79,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'receivedOrders'])->name('suppliers.received-orders');
     Route::post('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'storeReceivedOrder'])->name('suppliers.received-orders.store');
 
+    Route::get('/suppliers-accounts', [SuppliersController::class, 'accountsIndex'])->name('suppliers.accounts');
+    Route::get('/suppliers/{supplier}/account', [SuppliersController::class, 'accountDetails'])->name('suppliers.account');
+    Route::post('/suppliers/{supplier}/transaction', [SuppliersController::class, 'addTransaction'])->name('suppliers.transaction');
+
+
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
     Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
 

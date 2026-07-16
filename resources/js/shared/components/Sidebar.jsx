@@ -14,6 +14,7 @@ import {
     Leaf,
     Settings,
     Wallet,
+    Building2,
 } from 'lucide-react'
 
 const navItems = [
@@ -24,6 +25,7 @@ const navItems = [
     { name: 'حسابات العملاء', icon: Wallet,     href: '/customers-accounts' },
     { name: 'الطلبات',    icon: ClipboardList,   href: '/orders' },
     { name: 'الموردين',   icon: Truck,           href: '/suppliers' },
+    { name: 'حسابات الموردين', icon: Building2, href: '/suppliers-accounts' },
     { name: 'الإحصائيات', icon: BarChart3,       href: '/statistics' },
     { name: 'الإعدادات',  icon: Settings,        href: '/settings' },
 ]

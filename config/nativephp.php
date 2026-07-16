@@ -6,7 +6,7 @@ return [
      * It is used to determine if the app needs to be updated.
      * Increment this value every time you release a new version of your app.
      */
-    'version' => env('NATIVEPHP_APP_VERSION', '1.0.2'),
+    'version' => env('NATIVEPHP_APP_VERSION', '1.0.3'),
 
     /**
      * The ID of your application. This should be a unique identifier
@@ -132,7 +132,7 @@ return [
                 'region' => env('AWS_DEFAULT_REGION', 'auto'),
                 'bucket' => env('AWS_BUCKET'),
                 'endpoint' => env('AWS_ENDPOINT'),
-                'path' => env('NATIVEPHP_UPDATER_PATH', null),
+                'path' => env('NATIVEPHP_UPDATER_PATH', '/'),
                 /**
                  * Optional public URL for serving updates (e.g., CDN or custom domain).
                  * When set, updates will be downloaded from this URL instead of the S3 endpoint.
@@ -148,7 +148,7 @@ return [
                 'secret' => env('DO_SPACES_SECRET_ACCESS_KEY'),
                 'name' => env('DO_SPACES_NAME'),
                 'region' => env('DO_SPACES_REGION'),
-                'path' => env('NATIVEPHP_UPDATER_PATH', null),
+                'path' => env('NATIVEPHP_UPDATER_PATH', ''),
             ],
         ],
     ],

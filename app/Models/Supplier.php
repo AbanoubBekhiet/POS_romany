@@ -17,4 +17,9 @@ class Supplier extends Model
     {
         return $this->hasMany(ReceivedOrder::class);
     }
+
+    public function transactions()
+    {
+        return $this->hasMany(SupplierTransaction::class);
+    }
 }

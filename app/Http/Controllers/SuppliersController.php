@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Supplier;
+use App\Models\SupplierTransaction;
 use App\Models\ReceivedOrder;
 use App\Models\ReceivedOrderItem;
 use App\Models\Product;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class SuppliersController extends Controller
 {
@@ -109,11 +111,12 @@ class SuppliersController extends Controller
             ->simplePaginate(15);
 
         $orders = collect($paginator->items())->map(fn($o) => [
-            'id'          => $o->id,
-            'total_price' => floatval($o->total_price),
-            'notes'       => $o->notes,
-            'created_at'  => $o->created_at->translatedFormat('d M Y'),
-            'items'       => $o->items->map(fn($item) => [
+            'id'           => $o->id,
+            'total_price'  => floatval($o->total_price),
+            'notes'        => $o->notes,
+            'payment_type' => $o->payment_type ?? 'cash',
+            'created_at'   => $o->created_at->translatedFormat('d M Y'),
+            'items'        => $o->items->map(fn($item) => [
                 'id'           => $item->id,
                 'product_id'   => $item->product_id,
                 'product_name' => $item->product->name ?? '—',
@@ -218,11 +221,12 @@ class SuppliersController extends Controller
             ->latest()
             ->get()
             ->map(fn($o) => [
-                'id'          => $o->id,
-                'total_price' => floatval($o->total_price),
-                'notes'       => $o->notes,
-                'created_at'  => $o->created_at->translatedFormat('d M Y'),
-                'items'       => $o->items->map(fn($item) => [
+                'id'           => $o->id,
+                'total_price'  => floatval($o->total_price),
+                'notes'        => $o->notes,
+                'payment_type' => $o->payment_type ?? 'cash',
+                'created_at'   => $o->created_at->translatedFormat('d M Y'),
+                'items'        => $o->items->map(fn($item) => [
                     'id'           => $item->id,
                     'product_id'   => $item->product_id,
                     'product_name' => $item->product->name ?? '—',
@@ -239,6 +243,7 @@ class SuppliersController extends Controller
     {
         $data = $request->validate([
             'notes'              => 'nullable|string',
+            'payment_type'       => 'required|in:cash,credit',
             'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity'   => 'required|integer|min:1',
@@ -253,9 +258,10 @@ class SuppliersController extends Controller
             }
 
             $order = ReceivedOrder::create([
-                'supplier_id' => $supplier->id,
-                'total_price' => $totalPrice,
-                'notes'       => $data['notes'] ?? null,
+                'supplier_id'  => $supplier->id,
+                'total_price'  => $totalPrice,
+                'notes'        => $data['notes'] ?? null,
+                'payment_type' => $data['payment_type'],
             ]);
 
             foreach ($data['items'] as $item) {
@@ -275,11 +281,185 @@ class SuppliersController extends Controller
                 }
             }
 
+            // If credit (آجل) => create a supplier transaction (debt owed)
+            if ($data['payment_type'] === 'credit') {
+                SupplierTransaction::create([
+                    'supplier_id'       => $supplier->id,
+                    'received_order_id' => $order->id,
+                    'amount'            => $totalPrice,
+                    'description'       => 'فاتورة شراء آجل #' . $order->id,
+                ]);
+            }
+
             DB::commit();
             return back()->with('success', 'تم تسجيل الطلب الوارد وتحديث المخزون بنجاح.');
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->withErrors(['error' => 'حدث خطأ أثناء تسجيل الطلب: ' . $e->getMessage()]);
         }
+    }
+
+    // ── Supplier Accounts (حسابات الموردين) ──────────────────────────────────
+
+    public function accountsIndex(Request $request)
+    {
+        $search = $request->input('search');
+
+        $balances = SupplierTransaction::selectRaw('supplier_id, SUM(amount) as balance')
+            ->groupBy('supplier_id')
+            ->get();
+
+        $totalOwed = 0; // total I owe to suppliers
+        $totalPaid = 0; // total I have paid
+        $suppliersWithDebt = 0;
+
+        foreach ($balances as $b) {
+            $bal = floatval($b->balance);
+            if ($bal > 0) {
+                $totalOwed += $bal;
+                $suppliersWithDebt++;
+            } elseif ($bal < 0) {
+                $totalPaid += abs($bal);
+            }
+        }
+
+        $globalStats = [
+            'total_suppliers'       => Supplier::count(),
+            'total_owed'            => round($totalOwed, 2),
+            'total_paid'            => round($totalPaid, 2),
+            'suppliers_with_debt'   => $suppliersWithDebt,
+        ];
+
+        // Suppliers with debts (ordered by balance desc)
+        $suppliersWithDebtList = Supplier::with('transactions')
+            ->get()
+            ->map(function ($s) {
+                $balance = $s->transactions->sum('amount');
+                return [
+                    'id'      => $s->id,
+                    'name'    => $s->name,
+                    'phone'   => $s->phone ?? '—',
+                    'balance' => round($balance, 2),
+                ];
+            })
+            ->filter(fn($s) => $s['balance'] > 0)
+            ->sortByDesc('balance')
+            ->values()
+            ->take(5);
+
+        // Paginated list
+        $query = Supplier::select('suppliers.*')
+            ->with(['transactions'])
+            ->addSelect([
+                'abs_balance' => SupplierTransaction::selectRaw('ABS(COALESCE(SUM(amount), 0))')
+                    ->whereColumn('supplier_id', 'suppliers.id')
+            ]);
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('phone', 'like', '%' . $search . '%')
+                  ->orWhere('contact_name', 'like', '%' . $search . '%');
+            });
+        }
+
+        $paginator = $query->orderByDesc('abs_balance')->latest('suppliers.id')->simplePaginate(20);
+
+        $suppliers = collect($paginator->items())->map(function ($s) {
+            $balance = $s->transactions->sum('amount');
+            return [
+                'id'           => $s->id,
+                'name'         => $s->name,
+                'phone'        => $s->phone ?? '—',
+                'contact_name' => $s->contact_name ?? '—',
+                'balance'      => round($balance, 2),
+            ];
+        });
+
+        return Inertia::render('suppliers/SupplierAccounts', [
+            'suppliers' => [
+                'data'         => $suppliers,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'globalStats'           => $globalStats,
+            'suppliersWithDebtList' => $suppliersWithDebtList,
+            'filters'               => ['search' => $search],
+        ]);
+    }
+
+    public function accountDetails(Request $request, Supplier $supplier)
+    {
+        $paginator = SupplierTransaction::where('supplier_id', $supplier->id)
+            ->with('receivedOrder')
+            ->latest()
+            ->simplePaginate(20);
+
+        $transactions = collect($paginator->items())->map(function ($t) {
+            return [
+                'id'                => $t->id,
+                'amount'            => round(floatval($t->amount), 2),
+                'description'       => $t->description ?? '',
+                'received_order_id' => $t->received_order_id,
+                'date'              => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+            ];
+        });
+
+        $aggregates = SupplierTransaction::where('supplier_id', $supplier->id)
+            ->selectRaw('
+                SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as total_debts,
+                SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as total_payments
+            ')->first();
+
+        $totalDebts    = floatval($aggregates->total_debts ?? 0);
+        $totalPayments = floatval($aggregates->total_payments ?? 0);
+        $balance       = $totalDebts - $totalPayments;
+
+        return Inertia::render('suppliers/SupplierAccountDetails', [
+            'supplier' => [
+                'id'           => $supplier->id,
+                'name'         => $supplier->name,
+                'phone'        => $supplier->phone ?? '—',
+                'contact_name' => $supplier->contact_name ?? '—',
+                'address'      => $supplier->address ?? '—',
+            ],
+            'transactions' => [
+                'data'         => $transactions,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'balance'        => round($balance, 2),
+            'total_debts'    => round($totalDebts, 2),
+            'total_payments' => round($totalPayments, 2),
+        ]);
+    }
+
+    public function addTransaction(Request $request, Supplier $supplier)
+    {
+        $request->validate([
+            'amount'      => 'required|numeric|not_in:0',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $isPayment = floatval($request->amount) < 0;
+
+            SupplierTransaction::create([
+                'supplier_id'       => $supplier->id,
+                'received_order_id' => null,
+                'amount'            => $request->amount,
+                'description'       => $request->description ?? ($isPayment ? 'سداد يدوي للمورد' : 'إضافة مبلغ يدوي'),
+            ]);
+
+            $absAmount = abs($request->amount);
+            $label = $isPayment ? 'سداد' : 'إضافة مبلغ';
+
+            session()->flash('success', "تم تسجيل {$label} بقيمة " . number_format($absAmount, 2) . " ج.م بنجاح");
+        } catch (\Exception $e) {
+            Log::error("Failed to add transaction for supplier {$supplier->id}: " . $e->getMessage());
+            session()->flash('error', 'حدث خطأ أثناء تسجيل المعاملة');
+        }
+
+        return redirect()->route('suppliers.account', $supplier->id);
     }
 }

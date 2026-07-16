@@ -31,6 +31,7 @@ function Notice({ message, type, onClose }) {
 function ReceivedOrderModal({ supplier, products, onClose }) {
     const [items, setItems]       = useState([{ product_id: '', quantity: 1, price: '' }])
     const [notes, setNotes]       = useState('')
+    const [paymentType, setPaymentType] = useState('cash') // 'cash' | 'credit'
     const [submitting, setSubmitting] = useState(false)
 
     const addItem    = () => setItems([...items, { product_id: '', quantity: 1, price: '' }])
@@ -55,7 +56,7 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
         const validItems = items.filter(it => it.product_id && it.quantity > 0 && it.price !== '')
         if (!validItems.length) return
         setSubmitting(true)
-        router.post(`/suppliers/${supplier.id}/received-orders`, { items: validItems, notes }, {
+        router.post(`/suppliers/${supplier.id}/received-orders`, { items: validItems, notes, payment_type: paymentType }, {
             onFinish: () => { setSubmitting(false); onClose() }
         })
     }
@@ -127,12 +128,52 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
                         <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="أي ملاحظات على هذا الطلب..." className={INPUT_CLS + " resize-none"} style={INPUT_STYLE} />
                     </div>
 
+                    {/* Payment Type */}
+                    <div>
+                        <label className={LABEL_CLS} style={LABEL_STYLE}>نوع الفاتورة *</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setPaymentType('cash')}
+                                className={`py-2.5 rounded-xl text-sm font-bold border-2 transition-all ${
+                                    paymentType === 'cash'
+                                        ? 'border-[#2E5A44] bg-[#EEF4F1] text-[#2E5A44]'
+                                        : 'border-[#EAE8E2] bg-white text-[#9A978F]'
+                                }`}
+                            >
+                                💵 كاش
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPaymentType('credit')}
+                                className={`py-2.5 rounded-xl text-sm font-bold border-2 transition-all ${
+                                    paymentType === 'credit'
+                                        ? 'border-[#C0392B] bg-[#FDEEEC] text-[#C0392B]'
+                                        : 'border-[#EAE8E2] bg-white text-[#9A978F]'
+                                }`}
+                            >
+                                📋 آجل (عليّ)
+                            </button>
+                        </div>
+                        {paymentType === 'credit' && (
+                            <p className="text-xs text-[#C0392B] font-semibold mt-2 bg-[#FDEEEC] px-3 py-2 rounded-lg">
+                                ⚠️ سيتم إضافة مبلغ {total.toFixed(2)} ج على حساب المورد كدين عليك
+                            </p>
+                        )}
+                    </div>
+
                     {/* Grand total */}
                     <div className="flex items-center justify-between py-3 border-t border-[#EAE8E2]">
                         <span className="text-sm font-semibold text-[#5C5950]">إجمالي الطلب:</span>
-                        <span className="text-lg font-bold text-[#2E5A44]">{total.toFixed(2)} ج</span>
+                        <div className="text-left">
+                            <span className="text-lg font-bold text-[#2E5A44]">{total.toFixed(2)} ج</span>
+                            <span className={`mr-2 text-xs font-bold px-2 py-0.5 rounded-full ${paymentType === 'cash' ? 'bg-[#EEF4F1] text-[#2E5A44]' : 'bg-[#FDEEEC] text-[#C0392B]'}`}>
+                                {paymentType === 'cash' ? 'كاش' : 'آجل'}
+                            </span>
+                        </div>
                     </div>
                 </form>
+
 
                 {/* Footer */}
                 <div className="p-5 border-t border-[#EAE8E2] flex gap-3">
