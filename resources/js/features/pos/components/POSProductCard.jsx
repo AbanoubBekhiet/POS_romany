@@ -4,40 +4,35 @@ export default function POSProductCard({ product, onAdd }) {
             onClick={() => onAdd(product)}
             disabled={product.stock === 0}
             className={`
-                w-full text-right bg-white rounded-2xl border border-[#EAE8E2] p-4
-                transition-all duration-200
+                w-full text-right bg-white rounded-xl border border-[#EAE8E2] px-2 py-2
+                transition-all duration-150 flex flex-col gap-1
                 ${product.stock === 0
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:border-[#ADCBBB] hover:shadow-md active:scale-[0.97] cursor-pointer'
+                    ? 'opacity-40 cursor-not-allowed'
+                    : 'hover:border-[#ADCBBB] hover:shadow-sm active:scale-[0.97] cursor-pointer hover:bg-[#F7FAF8]'
                 }
             `}
             dir="rtl"
         >
-            <div className="flex items-start gap-3">
-                
-                <div className="flex-1 min-w-0 text-right">
-                    <p className="text-sm font-bold text-[#1A2D23] leading-snug">{product.name}</p>
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap justify-end">
-                        <p className="text-xs text-[#9A978F]">{product.category_name || product.category}</p>
-                        {product.unit && (
-                            <span className="text-[10px] font-bold bg-[#D5E6DC] text-[#2E5A44] px-1.5 py-0.5 rounded-full">
-                                {product.unit}
-                            </span>
-                        )}
-                    </div>
-                </div>
-                <div className="text-left flex-shrink-0">
-                    <p className="text-sm font-bold text-[#2E5A44]">{product.price.toFixed(2)} ج</p>
-                    {product.stock <= 5 && product.stock > 0 && (
-                        <p className="text-[10px] text-[#D4A017] font-semibold">بقي {product.stock} فقط</p>
+            {/* Product name */}
+            <p className="text-sm font-bold text-[#1A2D23] leading-snug line-clamp-2 text-right">{product.name}</p>
+
+            {/* Unit + stock badges row */}
+            <div className="flex items-center justify-between gap-1 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
+                    {product.unit && (
+                        <span className="text-[11px] font-bold bg-[#D5E6DC] text-[#2E5A44] px-1.5 py-0.5 rounded-full leading-tight">
+                            {product.unit}
+                        </span>
                     )}
-                    {product.stock > 5 && (
-                        <p className="text-[10px] text-[#9A978F]">متوفر: {product.stock}</p>
-                    )}
-                    {product.stock === 0 && (
-                        <p className="text-[10px] text-[#C0392B] font-semibold">نفذت الكمية</p>
+                    {product.stock === 0 ? (
+                        <span className="text-[11px] font-bold bg-[#FDEEEC] text-[#C0392B] px-1.5 py-0.5 rounded-full leading-tight">نفذ</span>
+                    ) : product.stock <= 5 ? (
+                        <span className="text-[11px] font-bold bg-[#FEF3CD] text-[#B7860B] px-1.5 py-0.5 rounded-full leading-tight">بقي {product.stock}</span>
+                    ) : (
+                        <span className="text-[11px] text-[#9A978F] bg-[#F4F3EF] px-1.5 py-0.5 rounded-full leading-tight">{product.stock}</span>
                     )}
                 </div>
+                <span className="text-xs font-bold text-[#2E5A44] leading-tight">{product.price.toFixed(2)} ج</span>
             </div>
         </button>
     )

@@ -12,6 +12,7 @@ export default function SettingsIndex({ settings = {} }) {
     const [receiptSize, setReceiptSize] = useState(settings.receipt_size || 'A4')
     const [logoFile, setLogoFile]       = useState(null)
     const [logoPreview, setLogoPreview] = useState(settings.receipt_logo_url || null)
+    const [logoRemoved, setLogoRemoved] = useState(false)
     const [processing, setProcessing]   = useState(false)
     const fileRef = useRef(null)
 
@@ -27,6 +28,7 @@ export default function SettingsIndex({ settings = {} }) {
     const removeLogo = () => {
         setLogoFile(null)
         setLogoPreview(null)
+        setLogoRemoved(true)
         if (fileRef.current) fileRef.current.value = ''
     }
 
@@ -40,6 +42,7 @@ export default function SettingsIndex({ settings = {} }) {
         formData.append('phone1', phone1)
         formData.append('phone2', phone2)
         if (logoFile) formData.append('receipt_logo', logoFile)
+        if (logoRemoved && !logoFile) formData.append('remove_logo', '1')
 
         router.post('/settings', formData, {
             forceFormData: true,

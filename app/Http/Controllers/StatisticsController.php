@@ -134,10 +134,22 @@ class StatisticsController extends Controller
 
     private function salesInRange($from, $to): float
     {
-        return (float) Order::whereBetween('created_at', [
+        $gross = (float) Order::whereBetween('created_at', [
             \Carbon\Carbon::parse($from)->startOfDay(),
             \Carbon\Carbon::parse($to)->endOfDay(),
         ])->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s');
+
+        // Subtract refund amounts from returns in this range
+        $returns = (float) DB::table('order_returns')
+            ->join('orders', 'orders.id', '=', 'order_returns.order_id')
+            ->whereBetween('orders.created_at', [
+                \Carbon\Carbon::parse($from)->startOfDay(),
+                \Carbon\Carbon::parse($to)->endOfDay(),
+            ])
+            ->selectRaw('SUM(COALESCE(order_returns.refund_amount, 0)) as r')
+            ->value('r');
+
+        return $gross - $returns;
     }
 
     private function discountInRange($from, $to): float

@@ -1,6 +1,15 @@
 import { X, Printer, Package, RotateCcw, Tag } from 'lucide-react'
 import { usePage } from '@inertiajs/react'
 
+// Helper: safely parse a number from a possibly formatted string like "3,025.00 ج.م"
+function safeParseNumber(val) {
+    if (typeof val === 'number') return val;
+    if (!val) return 0;
+    // Remove any non-numeric chars except dot and minus
+    const cleaned = String(val).replace(/[^0-9.\-]/g, '');
+    return parseFloat(cleaned) || 0;
+}
+
 export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn }) {
     const { appSettings } = usePage().props
     const handlePrint = () => {
@@ -45,11 +54,11 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                 <div className="flex items-center gap-1 flex-wrap">
                                     <strong>العميل:</strong>
                                     <span>{order.customer || order.customer_name || 'عميل نقدي'}</span>
-                                    {parseFloat(order.previous_balance || 0) !== 0 && (
+                                    {safeParseNumber(order.previous_balance || 0) !== 0 && (
                                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                            parseFloat(order.previous_balance || 0) > 0 ? 'bg-[#FDEEEC] text-[#C0392B]' : 'bg-[#EAF6EE] text-[#2E5A44]'
+                                            safeParseNumber(order.previous_balance || 0) > 0 ? 'bg-[#FDEEEC] text-[#C0392B]' : 'bg-[#EAF6EE] text-[#2E5A44]'
                                         }`}>
-                                            (رصيد سابق: {parseFloat(order.previous_balance || 0) > 0 ? `${parseFloat(order.previous_balance).toFixed(2)} ج.م` : `${Math.abs(parseFloat(order.previous_balance)).toFixed(2)} - ج.م`})
+                                            (رصيد سابق: {safeParseNumber(order.previous_balance || 0) > 0 ? `${safeParseNumber(order.previous_balance).toFixed(2)} ج.م` : `${Math.abs(safeParseNumber(order.previous_balance)).toFixed(2)} - ج.م`})
                                         </span>
                                     )}
                                 </div>
@@ -166,41 +175,41 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                     <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
                         <div className="flex justify-between">
                             <span className="text-[#555]">الإجمالي</span>
-                            <span className="font-semibold text-[#111]">{parseFloat(order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                            <span className="font-semibold text-[#111]">{safeParseNumber(order.total_price || order.total || 0).toFixed(2)} ج.م</span>
                         </div>
-                        {parseFloat(order.discount || 0) > 0 && (
+                        {safeParseNumber(order.discount || 0) > 0 && (
                             <div className="flex justify-between text-orange-600">
                                 <span>الخصم</span>
-                                <span>- {parseFloat(order.discount).toFixed(2)} ج.م</span>
+                                <span>- {safeParseNumber(order.discount).toFixed(2)} ج.م</span>
                             </div>
                         )}
                         <div className="flex justify-between border-t border-[#ccc] pt-2 font-bold text-lg">
                             <span className="text-[#1A2D23]">صافي الطلب</span>
-                            <span className="text-[#2E5A44]">{parseFloat(order.net_total || order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                            <span className="text-[#2E5A44]">{safeParseNumber(order.net_total || order.total_price || order.total || 0).toFixed(2)} ج.م</span>
                         </div>
 
                         {/* Customer balance details */}
-                        {(parseFloat(order.previous_balance || 0) !== 0 || parseFloat(order.credit_used || 0) > 0) && (
+                        {(safeParseNumber(order.previous_balance || 0) !== 0 || safeParseNumber(order.credit_used || 0) > 0) && (
                             <>
                                 <div className="flex justify-between text-sm pt-1 border-t border-dashed border-[#ccc]">
                                     <span className="text-[#555]">رصيد الحساب السابق</span>
-                                    {parseFloat(order.previous_balance || 0) > 0 ? (
+                                    {safeParseNumber(order.previous_balance || 0) > 0 ? (
                                         <span className="font-semibold text-[#C0392B]">
-                                            {parseFloat(order.previous_balance).toFixed(2)} ج.م (دين)
+                                            {safeParseNumber(order.previous_balance).toFixed(2)} ج.م (دين)
                                         </span>
-                                    ) : parseFloat(order.previous_balance || 0) < 0 ? (
+                                    ) : safeParseNumber(order.previous_balance || 0) < 0 ? (
                                         <span className="font-semibold text-[#2E5A44]">
-                                            {Math.abs(parseFloat(order.previous_balance)).toFixed(2)} - ج.م (دائن)
+                                            {Math.abs(safeParseNumber(order.previous_balance)).toFixed(2)} - ج.م (دائن)
                                         </span>
                                     ) : (
                                         <span className="font-semibold text-[#555]">0.00 ج.م</span>
                                     )}
                                 </div>
-                                {parseFloat(order.credit_used || 0) > 0 && (
+                                {safeParseNumber(order.credit_used || 0) > 0 && (
                                     <div className="flex justify-between text-sm">
                                         <span className="text-[#555]">رصيد دائن مستخدم للخصم</span>
                                         <span className="font-bold text-[#2E5A44]">
-                                            {parseFloat(order.credit_used).toFixed(2)} - ج.م
+                                            {safeParseNumber(order.credit_used).toFixed(2)} - ج.م
                                         </span>
                                     </div>
                                 )}
@@ -209,15 +218,15 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                         <div className="flex justify-between text-sm pt-1 border-t border-[#eee]">
                             <span className="text-[#555]">المبلغ المدفوع</span>
-                            <span className="font-bold text-[#2E5A44]">{parseFloat(order.paid_amount || 0).toFixed(2)} ج.م</span>
+                            <span className="font-bold text-[#2E5A44]">{safeParseNumber(order.paid_amount || 0).toFixed(2)} ج.م</span>
                         </div>
 
                         {/* Final Balance */}
                         <div className="flex justify-between border-t border-dashed border-[#ccc] pt-2 font-bold text-sm">
                             <span className="text-[#555]">رصيد الحساب بعد الطلب</span>
                             {(() => {
-                                const netVal = parseFloat(order.net_total || order.total_price || order.total || 0);
-                                const finalBalance = parseFloat(order.previous_balance || 0) + netVal - parseFloat(order.paid_amount || 0);
+                                const netVal = safeParseNumber(order.net_total || order.total_price || order.total || 0);
+                                const finalBalance = safeParseNumber(order.previous_balance || 0) + netVal - safeParseNumber(order.paid_amount || 0);
                                 if (finalBalance > 0) {
                                     return (
                                         <span className="font-bold text-[#C0392B]">
@@ -230,9 +239,8 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                             {Math.abs(finalBalance).toFixed(2)} - ج.م (رصيد دائن للعميل)
                                         </span>
                                     );
-                                } else {
-                                    return <span className="font-bold text-[#555]">0.00 ج.م</span>;
                                 }
+                                return <span className="font-bold text-[#555]">0.00 ج.م</span>;
                             })()}
                         </div>
 
@@ -268,14 +276,6 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
     )
 }
 
-// Helper: safely parse a number from a possibly formatted string like "3,025.00 ج.م"
-function safeParseNumber(val) {
-    if (typeof val === 'number') return val;
-    if (!val) return 0;
-    // Remove any non-numeric chars except dot and minus
-    const cleaned = String(val).replace(/[^0-9.\-]/g, '');
-    return parseFloat(cleaned) || 0;
-}
 
 export function buildPrintHTML(order, appSettings = {}) {
     const {
@@ -374,33 +374,31 @@ export function buildPrintHTML(order, appSettings = {}) {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
             border-bottom: 2px solid #222;
         }
         .print-header img {
-            max-height: 75px;
-            max-width: 150px;
+            max-height: 55px;
+            max-width: 110px;
             object-fit: contain;
-            margin-bottom: 8px;
+            margin-bottom: 4px;
         }
         .header-right {
             text-align: right;
         }
         .header-right h1 {
-            font-size: 20px;
+            font-size: 17px;
             font-weight: bold;
             color: #1A2D23;
-            margin-bottom: 6px;
+            margin-bottom: 3px;
         }
         .header-right .sub-type {
-            font-size: 12px;
-            color: #555;
-            margin-bottom: 12px;
+            display: none;
         }
         .meta-info {
-            font-size: 13px;
-            line-height: 1.6;
+            font-size: 11px;
+            line-height: 1.4;
         }
         .header-left {
             text-align: left;
@@ -409,22 +407,22 @@ export function buildPrintHTML(order, appSettings = {}) {
             align-items: flex-end;
         }
         .header-left .phones {
-            font-size: 12px;
+            font-size: 11px;
             color: #333;
             font-weight: bold;
             line-height: 1.4;
             text-align: left;
         }
-        table { width:100%; border-collapse:collapse; margin-top: 10px; margin-bottom:15px }
-        th { background:#f5f5f5; padding:8px 5px; text-align:center; font-size:12px; border-bottom:2px solid #ccc; font-weight:bold; }
+        table { width:100%; border-collapse:collapse; margin-top: 6px; margin-bottom:10px }
+        th { background:#f5f5f5; padding:5px 4px; text-align:center; font-size:11px; border-bottom:2px solid #ccc; font-weight:bold; }
         th:first-child { text-align:right }
-        td { padding:8px 5px; border-bottom:1px solid #eee; text-align:center; font-size:13px; }
+        td { padding:4px 4px; border-bottom:1px solid #eee; text-align:center; font-size:11px; }
         td:first-child { text-align:right }
-        .unit-count { font-size:13px; color:#333; padding:8px 0; border-top:1px dashed #ccc; text-align:right; margin-bottom:8px; }
-        .totals { border-top:1.5px solid #111; padding-top:8px }
-        .totals div { display:flex; justify-content:space-between; margin-bottom:5px; font-size:13px }
-        .totals .net { font-weight:bold; font-size:16px; margin-top:6px; border-top:1px solid #ccc; padding-top:6px }
-        .footer { text-align:center; margin-top:30px; padding-top:10px; border-top:1px dashed #ccc; font-size:12px; color:#777 }
+        .unit-count { font-size:11px; color:#333; padding:5px 0; text-align:right; margin-bottom:6px; }
+        .totals { border-top:1.5px solid #111; padding-top:6px }
+        .totals div { display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px }
+        .totals .net { font-weight:bold; font-size:14px; margin-top:4px; border-top:1px solid #ccc; padding-top:5px }
+        .footer { display:none; }
     </style>
     </head><body>
     <div class="print-header">

@@ -309,28 +309,32 @@ export default function POSIndex({ products: paginationData, categories, custome
             `}} />
 
             {/* ── Header ── */}
-            <header className="flex items-center justify-between px-4 sm:px-6 py-3 bg-white border-b border-[#EAE8E2] flex-shrink-0">
-                <div className="flex items-center gap-3">
+            <header className="flex items-center gap-3 px-4 sm:px-5 py-2.5 bg-white border-b border-[#EAE8E2] flex-shrink-0">
+                {/* Back button + title */}
+                <div className="flex items-center gap-2 flex-shrink-0">
                     <button
                         onClick={() => router.visit('/')}
-                        className="p-2 rounded-xl hover:bg-[#FAF9F6] transition-colors border border-[#EAE8E2]"
+                        className="p-1.5 rounded-lg hover:bg-[#FAF9F6] transition-colors border border-[#EAE8E2]"
                     >
                         <ArrowLeft className="w-4 h-4 text-[#5C5950]" />
                     </button>
-                    <div>
-                        <h1 className="text-lg font-bold text-[#1A2D23] font-serif">شاشة المبيعات</h1>
-                        <p className="text-xs text-[#9A978F]">نظام نقاط البيع السريع</p>
-                    </div>
+                    <h1 className="text-sm font-bold text-[#1A2D23] font-serif whitespace-nowrap">شاشة المبيعات</h1>
                 </div>
 
-                {/* Toast Notification area */}
+                {/* Pending carts horizontal strip */}
+                <div className="flex-1 min-w-0 flex items-center gap-2 overflow-hidden">
+                    <span className="text-[10px] font-semibold text-[#9A978F] whitespace-nowrap flex-shrink-0">معلقة:</span>
+                    <PendingCartsPanel onResume={handleResume} />
+                </div>
+
+                {/* Toast Notification */}
                 {notice && (
-                    <div className={`hidden md:flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold transition-all shadow-sm ${
+                    <div className={`hidden md:flex flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm ${
                         notice.type === 'success'
                             ? 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'
                             : 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]'
                     }`}>
-                        {notice.type === 'success' ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                        {notice.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                         {notice.text}
                     </div>
                 )}
@@ -338,11 +342,11 @@ export default function POSIndex({ products: paginationData, categories, custome
                 {/* Mobile cart toggle */}
                 <button
                     onClick={() => setShowCart(!showCart)}
-                    className="lg:hidden relative p-2.5 rounded-xl bg-[#D5E6DC] text-[#2E5A44] border border-[#ADCBBB]"
+                    className="lg:hidden flex-shrink-0 relative p-2 rounded-lg bg-[#D5E6DC] text-[#2E5A44] border border-[#ADCBBB]"
                 >
-                    <ShoppingBag className="w-5 h-5" />
+                    <ShoppingBag className="w-4 h-4" />
                     {cartItemCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#2E5A44] text-white text-[10px] font-bold flex items-center justify-center">
+                        <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2E5A44] text-white text-[9px] font-bold flex items-center justify-center">
                             {cartItemCount}
                         </span>
                     )}
@@ -363,14 +367,14 @@ export default function POSIndex({ products: paginationData, categories, custome
             {/* ── Main Workspace ── */}
             <div className="flex-1 flex overflow-hidden">
 
-                {/* COLUMN 1: Pending Carts */}
-                <PendingCartsPanel onResume={handleResume} />
+                {/* COLUMN 1: Products Catalogue — 1/3 width */}
+                <div className={`flex flex-col overflow-hidden border-l border-[#EAE8E2] bg-[#FAF9F6] ${showCart ? 'hidden lg:flex' : 'flex'}`}
+                    style={{ width: '33%', minWidth: '240px', flexShrink: 0 }}>
 
-                {/* COLUMN 2: Products Catalogue */}
-                <div className={`flex-1 flex flex-col overflow-hidden ${showCart ? 'hidden lg:flex' : ''}`}>
-                    <div className="p-4 space-y-3 bg-white border-b border-[#EAE8E2] flex-shrink-0">
+                    {/* Search + Category Filter */}
+                    <div className="px-3 py-2.5 space-y-2 bg-white border-b border-[#EAE8E2] flex-shrink-0">
                         <SearchInput
-                            placeholder="ابحث باسم المنتج أو الباركود..."
+                            placeholder="ابحث..."
                             value={productSearch.query}
                             onChange={(e) => setProductSearch({ ...productSearch, query: e.target.value })}
                         />
@@ -384,15 +388,15 @@ export default function POSIndex({ products: paginationData, categories, custome
                         />
                     </div>
 
-                    {/* Products Grid */}
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                    {/* Products Grid — 3 columns compact */}
+                    <div className="flex-1 overflow-y-auto p-2">
                         {displayedProducts.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center text-center p-8">
-                                <p className="text-sm font-semibold text-[#9A978F]">لم يتم العثور على أي منتج يطابق البحث</p>
+                            <div className="h-full flex items-center justify-center">
+                                <p className="text-xs text-[#9A978F] font-semibold text-center">لا توجد منتجات</p>
                             </div>
                         ) : (
                             <>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-3 gap-1.5">
                                     {displayedProducts.map((product) => (
                                         <POSProductCard
                                             key={product.id}
@@ -401,13 +405,11 @@ export default function POSIndex({ products: paginationData, categories, custome
                                         />
                                     ))}
                                 </div>
-
-                                {/* Infinite scroll anchor for products */}
-                                <div ref={loadMoreRef} className="py-6 flex justify-center text-sm text-[#5C5950]">
+                                <div ref={loadMoreRef} className="py-4 flex justify-center">
                                     {isSearching && (
-                                        <span className="flex items-center gap-2 animate-pulse">
-                                            <RefreshCw className="w-4 h-4 animate-spin" />
-                                            جاري تحميل المزيد من المنتجات...
+                                        <span className="flex items-center gap-1.5 text-[10px] text-[#9A978F] animate-pulse">
+                                            <RefreshCw className="w-3 h-3 animate-spin" />
+                                            تحميل...
                                         </span>
                                     )}
                                 </div>
@@ -416,18 +418,17 @@ export default function POSIndex({ products: paginationData, categories, custome
                     </div>
                 </div>
 
-                {/* COLUMN 3: Active Cart */}
-                <div className={`w-full lg:w-96 xl:w-[400px] flex-shrink-0 border-r border-[#EAE8E2] bg-white ${showCart ? 'flex' : 'hidden lg:flex'} flex-col h-full overflow-hidden`}>
-                    <div className="lg:hidden p-3 border-b border-[#EAE8E2] bg-[#FAF9F6]">
+                {/* COLUMN 2: Active Cart — 2/3 width */}
+                <div className={`flex-1 flex-col border-r border-[#EAE8E2] bg-white ${showCart ? 'flex' : 'hidden lg:flex'} overflow-hidden`}>
+                    <div className="lg:hidden p-2 border-b border-[#EAE8E2] bg-[#FAF9F6]">
                         <button
                             onClick={() => setShowCart(false)}
-                            className="flex items-center gap-2 text-sm font-bold text-[#5C5950] hover:text-[#1A2D23]"
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#5C5950] hover:text-[#1A2D23]"
                         >
-                            <Minimize2 className="w-4 h-4" />
-                            العودة لقائمة المنتجات
+                            <Minimize2 className="w-3.5 h-3.5" />
+                            العودة للمنتجات
                         </button>
                     </div>
-
                     <div className="flex-1 overflow-hidden">
                         <Cart
                             items={cart}

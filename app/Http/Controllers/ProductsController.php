@@ -71,7 +71,7 @@ class ProductsController extends Controller
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
             'stock'                  => 'required|integer|min:0',
-            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة',
+            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة,قطعة',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
             'description'            => 'nullable|string',
@@ -79,10 +79,6 @@ class ProductsController extends Controller
         ]);
         if($request->cost_price == 0){
             session()->flash('error', 'سعر التكلفة يجب أن يكون أكبر من 0!');
-            return redirect()->back();
-        }
-        if($request->price <= $request->cost_price){
-            session()->flash('error', 'سعر البيع يجب أن يكون أكبر من سعر التكلفة!');
             return redirect()->back();
         }
         $product = Product::create([
@@ -110,7 +106,7 @@ class ProductsController extends Controller
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
             'stock'                  => 'required|integer|min:0',
-            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة',
+            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة,قطعة',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
             'description'            => 'nullable|string',
@@ -226,7 +222,7 @@ class ProductsController extends Controller
 
             $imported = 0;
             $skipped  = 0;
-            $validUnits = ['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة'];
+            $validUnits = ['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'];
 
             \Illuminate\Support\Facades\DB::beginTransaction();
             foreach ($rows as $row) {

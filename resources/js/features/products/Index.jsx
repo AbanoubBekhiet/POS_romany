@@ -343,9 +343,9 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                         {product.stock === 0 ? (
                                             <span className="text-[#C0392B] font-semibold">نفذت الكمية</span>
                                         ) : product.stock <= 5 ? (
-                                            <span className="text-[#D4A017] font-semibold">مخزون منخفض ({product.stock} {product.unit})</span>
+                                            <span className="text-[#D4A017] font-semibold">مخزون منخفض ({Number(product.stock).toLocaleString('en-US')} {product.unit})</span>
                                         ) : (
-                                            <span>{product.stock} {product.unit}</span>
+                                            <span>{Number(product.stock).toLocaleString('en-US')} {product.unit}</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4 text-left">
@@ -488,7 +488,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     <select value={data.unit} onChange={(e) => setData('unit', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium appearance-none"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required>
-                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة'].map((u) => (
+                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'].map((u) => (
                                             <option key={u} value={u}>{u}</option>
                                         ))}
                                     </select>
@@ -641,7 +641,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     <select value={data.unit} onChange={(e) => setData('unit', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium appearance-none"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required>
-                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة'].map((u) => (
+                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'].map((u) => (
                                             <option key={u} value={u}>{u}</option>
                                         ))}
                                     </select>

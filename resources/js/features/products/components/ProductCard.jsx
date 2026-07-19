@@ -51,7 +51,7 @@ export default function ProductCard({ product, onAddToCart, onEdit, onDelete }) 
                 {/* Price row */}
                 <div className="flex items-center justify-between mt-3 flex-row-reverse">
                     <p className="text-lg font-bold" style={{ color: '#1A2D23' }}>{product.price.toFixed(2)} ج</p>
-                    <p className="text-xs font-bold" style={{ color: '#2E5A44' }}>المخزون: {product.stock} {product.unit}</p>
+                    <p className="text-xs font-bold" style={{ color: '#2E5A44' }}>المخزون: {Number(product.stock).toLocaleString('en-US')} {product.unit}</p>
                 </div>
 
                 {/* Cost price */}

@@ -52,6 +52,13 @@ class SettingsController extends Controller
             }
             $path = $request->file('receipt_logo')->store('settings', 'public');
             Setting::set('receipt_logo', $path);
+        } elseif ($request->input('remove_logo') == '1') {
+            // Explicitly remove logo
+            $oldLogo = Setting::get('receipt_logo');
+            if ($oldLogo && Storage::disk('public')->exists($oldLogo)) {
+                Storage::disk('public')->delete($oldLogo);
+            }
+            Setting::set('receipt_logo', '');
         }
 
         session()->flash('success', 'تم حفظ الإعدادات بنجاح!');
