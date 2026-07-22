@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput, Button, Badge } from '../../shared/components'
-import { Plus, Mail, Phone, MapPin, Store, Tag, X, Edit2, Trash2, UploadCloud, Info, Eye } from 'lucide-react'
+import { Plus, Mail, Phone, MapPin, Store, Tag, X, Edit2, Trash2, UploadCloud, Info, Eye, Download } from 'lucide-react'
 
 export default function CustomersIndex({ customers = { data: [], current_page: 1, next_page: null }, filters = {} }) {
     const { flash } = usePage().props
@@ -161,6 +161,20 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
         })
     }
 
+    const downloadCustomerTemplate = () => {
+        const headers = ['name', 'shop_name', 'phone', 'address', 'email', 'category_of_place']
+        const sampleRow = ['أحمد محمد', 'محل الأمل', '01000000000', 'القاهرة', 'ahmed@example.com', 'تجزئة']
+        const csvContent = '\uFEFF' + [headers.join(','), sampleRow.join(',')].join('\n')
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.setAttribute('download', 'customers_import_template.csv')
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+    }
+
     return (
         <AppLayout title="إدارة العملاء" subtitle={`${loadedCustomers.length} عميل مسجل بالنظام`}>
             <div className="space-y-5" dir="rtl">
@@ -280,22 +294,8 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                     </div>
                                 </div>
 
-                                {/* Stats and Actions */}
-                                <div>
-                                    <div className="flex items-center justify-between pt-4 mb-3 border-t border-[#EAE8E2]">
-                                        <div className="text-center flex-1">
-                                            <p className="text-base font-bold" style={{ color: '#1A2D23' }}>{customer.orders_count}</p>
-                                            <p className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: '#B8B5AE' }}>الطلبات</p>
-                                        </div>
-                                        <div className="w-px h-8 bg-[#EAE8E2]" />
-                                        <div className="text-center flex-1">
-                                            <p className="text-base font-bold" style={{ color: '#2E5A44' }}>{customer.total_spent}</p>
-                                            <p className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: '#B8B5AE' }}>إجمالي المشتريات</p>
-                                        </div>
-                                    </div>
-
                                     {/* Action Buttons */}
-                                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FAF9F6]">
+                                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EAE8E2]">
                                         <button
                                             onClick={() => router.visit(`/customers/${customer.id}/orders`)}
                                             className="p-2 rounded-xl bg-[#EEF4F1] text-[#2E5A44] hover:bg-[#ADCBBB] transition-all flex items-center justify-center"
@@ -319,7 +319,6 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                         </button>
                                     </div>
                                 </div>
-                            </div>
                         ))}
                     </div>
                     {/* Infinite Scroll Loader Target */}
@@ -530,20 +529,28 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                 </button>
                             </div>
                             <form onSubmit={handleImportSubmit} className="p-6 space-y-4">
-                                <div className="bg-[#FAF9F6] border border-[#EAE8E2] p-4 rounded-xl space-y-2 text-right">
+                                <div className="bg-[#FAF9F6] border border-[#EAE8E2] p-4 rounded-xl space-y-3 text-right">
                                     <h4 className="font-bold text-xs text-[#1A2D23] flex items-center gap-1.5 justify-end">
-                                        <span>تعليمات هامة للاستيراد</span>
+                                        <span>تعليمات هامة للاستيراد (Database Column Headers)</span>
                                         <Info className="w-4 h-4 text-primary-600" />
                                     </h4>
                                     <p className="text-xs text-[#7C7870] leading-relaxed">
-                                        يرجى حفظ ملف الإكسل بصيغة <strong>CSV (Comma Delimited)</strong> قبل رفعه. يجب أن يحتوي الصف الأول على الأسماء التالية للأعمدة:
+                                        يرجى حفظ ملف الإكسل بصيغة <strong>CSV (Comma Delimited)</strong>. أسماء الأعمدة في الصف الأول بالإنجليزية حسب أسماء الجدول في قاعدة البيانات:
                                     </p>
-                                    <div className="bg-white p-2 rounded-lg border border-[#EAE8E2] text-xs font-mono text-center select-all block overflow-x-auto whitespace-nowrap">
-                                        الاسم, اسم المحل, الهاتف, العنوان, البريد, تصنيف المحل
+                                    <div className="bg-[#EEF4F1] p-3 rounded-lg border border-[#ADCBBB] text-xs font-mono text-[#2E5A44] text-center select-all block overflow-x-auto whitespace-nowrap dir-ltr">
+                                        name, shop_name, phone, address, email, category_of_place
                                     </div>
                                     <p className="text-[10px] text-[#9A978F]">
-                                        * عمود "الاسم" و "اسم المحل" مطلوبة بشكل أساسي لإتمام عملية الاستيراد.
+                                        * أعمدة "name" و "shop_name" مطلوبة أساسياً (ويمكن استخدام المسميات بالعربية: الاسم، اسم المحل).
                                     </p>
+                                    <button
+                                        type="button"
+                                        onClick={downloadCustomerTemplate}
+                                        className="w-full py-2 px-3 bg-white hover:bg-[#EEF4F1] text-[#2E5A44] font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 border border-[#ADCBBB] shadow-sm active:scale-98"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                        تنزيل نموذج ملف استيراد العملاء (CSV Template)
+                                    </button>
                                 </div>
 
                                 <div className="space-y-1 text-right">

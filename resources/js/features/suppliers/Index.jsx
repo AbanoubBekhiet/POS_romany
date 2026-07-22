@@ -5,7 +5,7 @@ import { SearchInput, Badge } from '../../shared/components'
 import {
     Plus, Phone, MapPin, Trash2, Edit2, X,
     Package, Check, AlertCircle,
-    ShoppingCart, Minus, Eye
+    ShoppingCart, Minus, Eye, Search
 } from 'lucide-react'
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -23,6 +23,95 @@ function Notice({ message, type, onClose }) {
             {ok ? <Check className="w-4 h-4 flex-shrink-0" /> : <AlertCircle className="w-4 h-4 flex-shrink-0" />}
             <span className="flex-1">{message}</span>
             <button onClick={onClose}><X className="w-4 h-4" /></button>
+        </div>
+    )
+}
+
+// ── Searchable Product Select ──────────────────────────────────────────────
+function ProductSearchSelect({ products, value, onChange }) {
+    const [search, setSearch] = useState('')
+    const [isOpen, setIsOpen] = useState(false)
+    const containerRef = useRef(null)
+
+    const selectedProduct = products.find(p => String(p.id) === String(value))
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (containerRef.current && !containerRef.current.contains(e.target)) {
+                setIsOpen(false)
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [])
+
+    const filteredProducts = products.filter(p =>
+        p.name.toLowerCase().includes(search.toLowerCase())
+    )
+
+    return (
+        <div ref={containerRef} className="relative w-full text-right">
+            <label className={LABEL_CLS} style={LABEL_STYLE}>المنتج *</label>
+            <div className="relative">
+                <input
+                    type="text"
+                    value={isOpen ? search : (selectedProduct ? selectedProduct.name : search)}
+                    onChange={(e) => {
+                        setSearch(e.target.value)
+                        if (!isOpen) setIsOpen(true)
+                    }}
+                    onFocus={() => {
+                        setSearch('')
+                        setIsOpen(true)
+                    }}
+                    placeholder={selectedProduct ? selectedProduct.name : "ابحث عن المنتج..."}
+                    className={INPUT_CLS + " pl-8 text-xs sm:text-sm font-semibold"}
+                    style={INPUT_STYLE}
+                />
+                <Search className="w-4 h-4 text-[#9A978F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                {value && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onChange('')
+                            setSearch('')
+                            setIsOpen(true)
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9A978F] hover:text-[#C0392B] p-0.5 rounded"
+                        title="إلغاء التحديد"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                )}
+            </div>
+
+            {isOpen && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-[#EAE8E2] rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-[#FAF9F6] text-right">
+                    {filteredProducts.length === 0 ? (
+                        <div className="p-3 text-xs text-[#9A978F] text-center">لا يوجد منتج مطابق للبحث</div>
+                    ) : (
+                        filteredProducts.map(p => (
+                            <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => {
+                                    onChange(p.id)
+                                    setSearch('')
+                                    setIsOpen(false)
+                                }}
+                                className={`w-full text-right px-3 py-2 text-xs transition-colors hover:bg-[#EEF4F1] flex items-center justify-between gap-2 ${
+                                    String(value) === String(p.id) ? 'bg-[#EEF4F1] font-bold text-[#2E5A44]' : 'text-[#1A2D23]'
+                                }`}
+                            >
+                                <span className="font-bold truncate">{p.name}</span>
+                                <span className="text-[10px] text-[#7C7870] flex-shrink-0 bg-[#FAF9F6] px-2 py-0.5 rounded-md border border-[#EAE8E2]">
+                                    مخزون: <strong className="text-[#2E5A44]">{p.stock}</strong> | تكلفة: <strong>{p.cost_price || p.price || 0}ج</strong>
+                                </span>
+                            </button>
+                        ))
+                    )}
+                </div>
+            )}
         </div>
     )
 }
@@ -82,13 +171,11 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
                             <div key={idx} className="grid grid-cols-12 gap-2 items-end bg-[#FAF9F6] p-3 rounded-xl border border-[#EAE8E2]">
                                 {/* Product */}
                                 <div className="col-span-5">
-                                    <label className={LABEL_CLS} style={LABEL_STYLE}>المنتج</label>
-                                    <select value={item.product_id} onChange={e => updateItem(idx, 'product_id', e.target.value)} className={INPUT_CLS} style={INPUT_STYLE} required>
-                                        <option value="">اختر منتجاً...</option>
-                                        {products.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name} (مخزون: {p.stock})</option>
-                                        ))}
-                                    </select>
+                                    <ProductSearchSelect
+                                        products={products}
+                                        value={item.product_id}
+                                        onChange={(val) => updateItem(idx, 'product_id', val)}
+                                    />
                                 </div>
                                 {/* Quantity */}
                                 <div className="col-span-3">
@@ -413,14 +500,6 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
                                                     المسؤول: <span className="font-bold text-[#5C5950]">{sup.contact_name}</span>
                                                 </p>
                                             )}
-                                            <div className="flex items-center gap-4 mt-2 flex-wrap">
-                                                <span className="text-xs text-[#9A978F]">
-                                                    طلبات واردة: <span className="font-bold text-[#1A2D23]">{sup.received_orders_count}</span>
-                                                </span>
-                                                <span className="text-xs text-[#9A978F]">
-                                                    إجمالي المشتريات: <span className="font-bold text-[#2E5A44]">{sup.total_purchased} ج</span>
-                                                </span>
-                                            </div>
                                         </div>
 
                                         {/* Actions */}

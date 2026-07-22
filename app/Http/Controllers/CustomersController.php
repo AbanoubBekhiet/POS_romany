@@ -361,7 +361,7 @@ class CustomersController extends Controller
 
             // Validate headers: name and shop_name are required
             if (!isset($map['name']) || !isset($map['shop_name'])) {
-                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على عمودين باسم "الاسم" و "اسم المحل" (أو "name" و "shop_name").');
+                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على عمودين رئيسيين باسم "الاسم" و "اسم المحل".');
                 return redirect()->back();
             }
 

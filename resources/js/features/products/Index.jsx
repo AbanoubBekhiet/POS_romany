@@ -4,7 +4,7 @@ import AppLayout from '../../shared/layouts/AppLayout'
 import { Button, SearchInput } from '../../shared/components'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info } from 'lucide-react'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download } from 'lucide-react'
 
 export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], filters = {} }) {
     const { flash } = usePage().props
@@ -214,6 +214,20 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                 setImportFile(null)
             }
         })
+    }
+
+    const downloadProductTemplate = () => {
+        const headers = ['name', 'price', 'cost_price', 'category', 'stock', 'unit', 'number_of_items_in_unit', 'description']
+        const sampleRow = ['منتج تجريبي', '150', '100', 'عام', '50', 'علبة', '12', 'وصف المنتج التجريبي']
+        const csvContent = '\uFEFF' + [headers.join(','), sampleRow.join(',')].join('\n')
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.setAttribute('download', 'products_import_template.csv')
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
     }
 
     return (
@@ -707,20 +721,28 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             </button>
                         </div>
                         <form onSubmit={handleImportSubmit} className="p-6 space-y-4">
-                            <div className="bg-[#FAF9F6] border border-[#EAE8E2] p-4 rounded-xl space-y-2 text-right">
+                            <div className="bg-[#FAF9F6] border border-[#EAE8E2] p-4 rounded-xl space-y-3 text-right">
                                 <h4 className="font-bold text-xs text-[#1A2D23] flex items-center gap-1.5 justify-end">
-                                    <span>تعليمات هامة للاستيراد</span>
+                                    <span>تعليمات هامة للاستيراد (Database Column Headers)</span>
                                     <Info className="w-4 h-4 text-primary-600" />
                                 </h4>
                                 <p className="text-xs text-[#7C7870] leading-relaxed font-semibold">
-                                    يرجى حفظ ملف الإكسل بصيغة <strong>CSV (Comma Delimited)</strong> قبل رفعه. يجب أن يحتوي الصف الأول على الأسماء التالية للأعمدة:
+                                    يرجى حفظ ملف الإكسل بصيغة <strong>CSV (Comma Delimited)</strong>. أسماء الأعمدة في الصف الأول بالإنجليزية حسب أسماء الجدول في قاعدة البيانات:
                                 </p>
-                                <div className="bg-white p-2 rounded-lg border border-[#EAE8E2] text-xs font-mono text-center select-all block overflow-x-auto whitespace-nowrap">
-                                    الاسم, السعر, سعر التكلفة, التصنيف, المخزون, الوحدة, القطع داخل الوحدة, الوصف
+                                <div className="bg-[#EEF4F1] p-3 rounded-lg border border-[#ADCBBB] text-xs font-mono text-[#2E5A44] text-center select-all block overflow-x-auto whitespace-nowrap dir-ltr">
+                                    name, price, cost_price, category, stock, unit, number_of_items_in_unit, description
                                 </div>
                                 <p className="text-[10px] text-[#9A978F]">
-                                    * أعمدة "الاسم"، "السعر"، و "التصنيف" مطلوبة بشكل أساسي لإتمام عملية الاستيراد. إذا كان التصنيف غير موجود، فسيقوم النظام بإنشائه تلقائياً.
+                                    * أعمدة "name" و "price" و "category" مطلوبة أساسياً (ويمكن استخدام المسميات بالعربية: الاسم، السعر، التصنيف).
                                 </p>
+                                <button
+                                    type="button"
+                                    onClick={downloadProductTemplate}
+                                    className="w-full py-2 px-3 bg-white hover:bg-[#EEF4F1] text-[#2E5A44] font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 border border-[#ADCBBB] shadow-sm active:scale-98"
+                                >
+                                    <Download className="w-4 h-4" />
+                                    تنزيل نموذج ملف استيراد المنتجات (CSV Template)
+                                </button>
                             </div>
 
                             <div className="space-y-1 text-right">

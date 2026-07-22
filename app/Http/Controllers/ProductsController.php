@@ -216,7 +216,7 @@ class ProductsController extends Controller
             }
 
             if (!isset($map['name']) || !isset($map['price']) || !isset($map['category'])) {
-                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على أعمدة: "الاسم"، "السعر"، و "التصنيف".');
+                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على الأعمدة المطلوبة: "name", "price", "category" (أو بالعربية: "الاسم"، "السعر"، "التصنيف").');
                 return redirect()->back();
             }
 
