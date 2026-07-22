@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'keygen' => [
+        'account_id' => env('KEYGEN_ACCOUNT_ID', ''),
+        'api_key'    => env('KEYGEN_API_KEY', ''),
+    ],
+
 ];

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Sidebar, Header } from '../components'
+import LicenseBanner from '../components/LicenseBanner'
 
 export default function AppLayout({ children, title, subtitle }) {
     const [collapsed, setCollapsed] = useState(false)
@@ -7,6 +8,9 @@ export default function AppLayout({ children, title, subtitle }) {
 
     return (
         <div className="min-h-screen" dir="rtl" style={{ backgroundColor: '#FAF9F6' }}>
+            {/* License Trial Banner / Expiry Overlay */}
+            <LicenseBanner />
+
             {/* Mobile Overlay */}
             {mobileOpen && (
                 <div

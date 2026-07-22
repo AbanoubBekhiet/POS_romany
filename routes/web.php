@@ -12,6 +12,12 @@ use App\Http\Controllers\posController;
 use App\Http\Controllers\SuppliersController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\LicenseController;
+
+// License routes (accessible without auth so activation page works when expired)
+Route::get('/license', [LicenseController::class, 'show'])->name('license.show');
+Route::post('/license/activate', [LicenseController::class, 'activate'])->name('license.activate');
+Route::get('/license/status', [LicenseController::class, 'status'])->name('license.status');
 
 Route::prefix('auth')->group(function () {
     Route::get('/login', [AuthController::class, 'loginPage'])->name('login');
@@ -25,7 +31,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/verify-reset-code', [AuthController::class, 'verifyResetCode'])->name('verify-reset-code.post');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/pos', [posController::class, 'pos'])->name('pos');
