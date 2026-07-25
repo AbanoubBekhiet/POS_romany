@@ -46,8 +46,14 @@ function ProductSearchSelect({ products, value, onChange }) {
     }, [])
 
     const filteredProducts = products.filter(p =>
-        p.name.toLowerCase().includes(search.toLowerCase())
+        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        (p.unit && p.unit.toLowerCase().includes(search.toLowerCase()))
     )
+
+    const getProductLabel = (p) => {
+        if (!p) return ''
+        return p.unit ? `${p.name} (${p.unit})` : p.name
+    }
 
     return (
         <div ref={containerRef} className="relative w-full text-right">
@@ -55,7 +61,7 @@ function ProductSearchSelect({ products, value, onChange }) {
             <div className="relative">
                 <input
                     type="text"
-                    value={isOpen ? search : (selectedProduct ? selectedProduct.name : search)}
+                    value={isOpen ? search : getProductLabel(selectedProduct)}
                     onChange={(e) => {
                         setSearch(e.target.value)
                         if (!isOpen) setIsOpen(true)
@@ -64,7 +70,7 @@ function ProductSearchSelect({ products, value, onChange }) {
                         setSearch('')
                         setIsOpen(true)
                     }}
-                    placeholder={selectedProduct ? selectedProduct.name : "ابحث عن المنتج..."}
+                    placeholder={selectedProduct ? getProductLabel(selectedProduct) : "ابحث عن المنتج..."}
                     className={INPUT_CLS + " pl-8 text-xs sm:text-sm font-semibold"}
                     style={INPUT_STYLE}
                 />
@@ -103,8 +109,12 @@ function ProductSearchSelect({ products, value, onChange }) {
                                     String(value) === String(p.id) ? 'bg-[#EEF4F1] font-bold text-[#2E5A44]' : 'text-[#1A2D23]'
                                 }`}
                             >
-                                <span className="font-bold truncate">{p.name}</span>
+                                <span className="font-bold truncate">
+                                    {p.name}
+                                    {p.unit && <span className="text-[11px] font-semibold text-[#2E5A44] mr-1.5">({p.unit})</span>}
+                                </span>
                                 <span className="text-[10px] text-[#7C7870] flex-shrink-0 bg-[#FAF9F6] px-2 py-0.5 rounded-md border border-[#EAE8E2]">
+                                    {p.unit && <span className="text-[#2E5A44] font-bold ml-1">الوحدة: {p.unit} | </span>}
                                     مخزون: <strong className="text-[#2E5A44]">{p.stock}</strong> | تكلفة: <strong>{p.cost_price || p.price || 0}ج</strong>
                                 </span>
                             </button>
@@ -463,16 +473,25 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
 
                 {/* ── List ── */}
                 <div className="lg:col-span-2 space-y-4">
-                    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#EAE8E2] flex items-center justify-between gap-4">
+                    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#EAE8E2] flex flex-wrap items-center justify-between gap-4">
                         <SearchInput
                             placeholder="ابحث عن مورد أو مسؤول..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="w-full max-w-md"
+                            className="w-full max-w-xs"
                         />
-                        <span className="text-xs font-semibold whitespace-nowrap" style={{ color: '#9A978F' }}>
-                            {loadedSuppliers.length} جهة توريد
-                        </span>
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={() => router.visit('/suppliers/receive')}
+                                className="px-3.5 py-2 rounded-xl font-bold text-xs text-white bg-[#2E5A44] hover:bg-[#234533] transition-all shadow flex items-center gap-1.5"
+                            >
+                                <ShoppingCart className="w-4 h-4" />
+                                <span>استلام بضاعة جديدة</span>
+                            </button>
+                            <span className="text-xs font-semibold whitespace-nowrap" style={{ color: '#9A978F' }}>
+                                {loadedSuppliers.length} جهة توريد
+                            </span>
+                        </div>
                     </div>
 
                     {loadedSuppliers.length === 0 && (
@@ -508,9 +527,10 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
                                                 className="p-2 rounded-lg bg-[#EEF4F1] text-[#2E5A44] hover:bg-[#ADCBBB] transition-colors">
                                                 <Eye className="w-4 h-4" />
                                             </button>
-                                            <button onClick={() => setOrderTarget(sup)} title="تسجيل طلب وارد"
-                                                className="p-2 rounded-lg hover:bg-[#EEF4F1] text-[#2E5A44] transition-colors">
+                                            <button onClick={() => router.visit(`/suppliers/${sup.id}/receive`)} title="تسجيل طلب وارد"
+                                                className="px-2.5 py-1.5 rounded-lg bg-[#EEF4F1] text-[#2E5A44] hover:bg-[#ADCBBB] transition-colors flex items-center gap-1 font-bold text-xs">
                                                 <ShoppingCart className="w-4 h-4" />
+                                                <span>استلام بضاعة</span>
                                             </button>
                                             <button onClick={() => setEditTarget(sup)}
                                                 className="p-2 rounded-lg hover:bg-[#EAE8E2] text-[#B8B5AE] hover:text-[#5C5950] transition-colors">

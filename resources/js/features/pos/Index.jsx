@@ -477,9 +477,9 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     <p className="text-xs text-[#555]">فاتورة بيع</p>
                                     <div className="text-xs space-y-1 mt-2 text-[#333]">
                                         <div><strong>التاريخ:</strong> {receipt.date}</div>
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                             <strong>العميل:</strong>
-                                            <span>{receipt.customer_name}</span>
+                                            <span className="text-base sm:text-lg font-extrabold">{receipt.customer_name}</span>
                                             {parseFloat(receipt.previous_balance || 0) !== 0 && (
                                                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                                     parseFloat(receipt.previous_balance || 0) > 0 ? 'bg-[#FDEEEC] text-[#C0392B]' : 'bg-[#EAF6EE] text-[#2E5A44]'
@@ -491,8 +491,8 @@ export default function POSIndex({ products: paginationData, categories, custome
                                         {receipt.customer_address && receipt.customer_address !== '—' && (
                                             <div><strong>العنوان:</strong> {receipt.customer_address}</div>
                                         )}
-                                        {receipt.customer_phone && (
-                                            <div><strong>هاتف العميل:</strong> {receipt.customer_phone}</div>
+                                        {(receipt.customer_phone || receipt.customer_phone_number || receipt.phone) && (
+                                            <div><strong>هاتف العميل:</strong> {receipt.customer_phone || receipt.customer_phone_number || receipt.phone}</div>
                                         )}
                                     </div>
                                 </div>
@@ -569,19 +569,19 @@ export default function POSIndex({ products: paginationData, categories, custome
 
                             {/* Summary / Totals */}
                             <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
-                                <div className="flex justify-between">
-                                    <span className="text-[#555]">الإجمالي</span>
-                                    <span className="font-semibold text-[#111]">{parseFloat(receipt.total_price || 0).toFixed(2)} ج.م</span>
+                                <div className="flex justify-between font-bold text-base sm:text-lg">
+                                    <span className="text-[#333] font-bold">الإجمالي</span>
+                                    <span className="font-extrabold text-[#111] text-lg sm:text-xl">{parseFloat(receipt.total_price || 0).toFixed(2)} ج.م</span>
                                 </div>
                                 {receipt.discount > 0 && (
-                                    <div className="flex justify-between text-orange-600">
+                                    <div className="flex justify-between text-orange-600 font-semibold">
                                         <span>الخصم</span>
                                         <span>- {parseFloat(receipt.discount).toFixed(2)} ج.م</span>
                                     </div>
                                 )}
-                                <div className="flex justify-between border-t border-[#ccc] pt-2 font-bold text-lg">
-                                    <span className="text-[#1A2D23]">صافي الطلب</span>
-                                    <span className="text-[#2E5A44]">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
+                                <div className="flex justify-between border-t border-[#ccc] pt-2 font-black text-xl sm:text-2xl">
+                                    <span className="text-[#1A2D23] font-black">صافي الطلب</span>
+                                    <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
                                 </div>
 
                                 {/* Customer balance details */}

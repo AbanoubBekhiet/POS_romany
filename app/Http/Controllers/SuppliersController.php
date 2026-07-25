@@ -41,13 +41,14 @@ class SuppliersController extends Controller
             'total_purchased'       => number_format($s->received_orders_sum_total_price ?? 0, 2),
         ]);
 
-        $products = Product::select('id', 'name', 'stock', 'price', 'cost_price')
+        $products = Product::select('id', 'name', 'stock', 'price', 'cost_price', 'unit')
             ->orderBy('name')
             ->get()
             ->map(fn($p) => [
                 'id'         => $p->id,
                 'name'       => $p->name,
                 'stock'      => $p->stock,
+                'unit'       => $p->unit ?? '',
                 'price'      => floatval($p->price),
                 'cost_price' => floatval($p->cost_price ?? 0),
             ]);
@@ -212,6 +213,47 @@ class SuppliersController extends Controller
         }
 
         return $result;
+    }
+
+    public function receivePage(Request $request, ?Supplier $supplier = null)
+    {
+        if (!$supplier && $request->has('supplier_id')) {
+            $supplier = Supplier::find($request->input('supplier_id'));
+        }
+
+        $suppliers = Supplier::orderBy('name')->get()->map(fn($s) => [
+            'id'           => $s->id,
+            'name'         => $s->name,
+            'contact_name' => $s->contact_name ?? '—',
+            'phone'        => $s->phone ?? '—',
+            'address'      => $s->address ?? '—',
+            'balance'      => floatval($s->balance ?? 0),
+        ]);
+
+        $products = Product::select('id', 'name', 'stock', 'price', 'cost_price', 'unit')
+            ->orderBy('name')
+            ->get()
+            ->map(fn($p) => [
+                'id'         => $p->id,
+                'name'       => $p->name,
+                'stock'      => $p->stock,
+                'unit'       => $p->unit ?? '',
+                'price'      => floatval($p->price),
+                'cost_price' => floatval($p->cost_price ?? 0),
+            ]);
+
+        return Inertia::render('suppliers/ReceiveOrder', [
+            'selectedSupplier' => $supplier ? [
+                'id'           => $supplier->id,
+                'name'         => $supplier->name,
+                'contact_name' => $supplier->contact_name ?? '—',
+                'phone'        => $supplier->phone ?? '—',
+                'address'      => $supplier->address ?? '—',
+                'balance'      => floatval($supplier->balance ?? 0),
+            ] : null,
+            'suppliers' => $suppliers,
+            'products'  => $products,
+        ]);
     }
 
     public function receivedOrders(Supplier $supplier)

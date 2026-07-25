@@ -183,15 +183,24 @@ export default function SupplierOrders({
             subtitle={`سجل الطلبات الواردة من ${supplier.name}`}
         >
             <div className="space-y-6" dir="rtl">
-                {/* Back button */}
-                <button
-                    onClick={() => router.visit('/suppliers')}
-                    className="flex items-center gap-2 text-sm font-semibold hover:opacity-80 transition-opacity"
-                    style={{ color: '#2E5A44' }}
-                >
-                    <ArrowRight className="w-4 h-4" />
-                    العودة إلى الموردين
-                </button>
+                {/* Back button & Action */}
+                <div className="flex items-center justify-between">
+                    <button
+                        onClick={() => router.visit('/suppliers')}
+                        className="flex items-center gap-2 text-sm font-semibold hover:opacity-80 transition-opacity"
+                        style={{ color: '#2E5A44' }}
+                    >
+                        <ArrowRight className="w-4 h-4" />
+                        العودة إلى الموردين
+                    </button>
+                    <button
+                        onClick={() => router.visit(`/suppliers/${supplier.id}/receive`)}
+                        className="px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#2E5A44] hover:bg-[#234533] transition-all shadow flex items-center gap-1.5"
+                    >
+                        <ShoppingCart className="w-4 h-4" />
+                        <span>تسجيل طلب وارد جديد</span>
+                    </button>
+                </div>
 
                 {/* Supplier Info */}
                 <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg, #1A2D23, #2E5A44)', boxShadow: '0 8px 32px rgba(26,45,35,0.25)' }}>

@@ -82,6 +82,8 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/suppliers/{supplier}', [SuppliersController::class, 'destroy'])->name('suppliers.destroy');
     Route::get('/suppliers/{supplier}/orders', [SuppliersController::class, 'supplierOrdersPage'])->name('suppliers.orders');
     Route::get('/suppliers/{supplier}/stats-range', [SuppliersController::class, 'supplierStatsRange'])->name('suppliers.stats-range');
+    Route::get('/suppliers/receive', [SuppliersController::class, 'receivePage'])->name('suppliers.receive.empty');
+    Route::get('/suppliers/{supplier}/receive', [SuppliersController::class, 'receivePage'])->name('suppliers.receive');
     Route::get('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'receivedOrders'])->name('suppliers.received-orders');
     Route::post('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'storeReceivedOrder'])->name('suppliers.received-orders.store');
 

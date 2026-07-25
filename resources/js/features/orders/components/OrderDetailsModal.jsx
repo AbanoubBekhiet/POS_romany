@@ -51,9 +51,9 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <div className="text-xs space-y-1 mt-2 text-[#333]">
                                 <div><strong>رقم الطلب:</strong> {order.id || order.order_number}</div>
                                 <div><strong>التاريخ:</strong> {order.date}</div>
-                                <div className="flex items-center gap-1 flex-wrap">
+                                <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                     <strong>العميل:</strong>
-                                    <span>{order.customer || order.customer_name || 'عميل نقدي'}</span>
+                                    <span className="text-base sm:text-lg font-extrabold">{order.customer || order.customer_name || 'عميل نقدي'}</span>
                                     {safeParseNumber(order.previous_balance || 0) !== 0 && (
                                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                             safeParseNumber(order.previous_balance || 0) > 0 ? 'bg-[#FDEEEC] text-[#C0392B]' : 'bg-[#EAF6EE] text-[#2E5A44]'
@@ -65,8 +65,8 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                 {order.customer_address && order.customer_address !== '—' && (
                                     <div><strong>العنوان:</strong> {order.customer_address}</div>
                                 )}
-                                {order.customer_phone && (
-                                    <div><strong>هاتف العميل:</strong> {order.customer_phone}</div>
+                                {(order.customer_phone || order.customer_phone_number || order.phone) && (
+                                    <div><strong>هاتف العميل:</strong> {order.customer_phone || order.customer_phone_number || order.phone}</div>
                                 )}
                             </div>
                         </div>
@@ -173,19 +173,19 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                     {/* Summary / Totals */}
                     <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
-                        <div className="flex justify-between">
-                            <span className="text-[#555]">الإجمالي</span>
-                            <span className="font-semibold text-[#111]">{safeParseNumber(order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                        <div className="flex justify-between font-bold text-base sm:text-lg">
+                            <span className="text-[#333] font-bold">الإجمالي</span>
+                            <span className="font-extrabold text-[#111] text-lg sm:text-xl">{safeParseNumber(order.total_price || order.total || 0).toFixed(2)} ج.م</span>
                         </div>
                         {safeParseNumber(order.discount || 0) > 0 && (
-                            <div className="flex justify-between text-orange-600">
+                            <div className="flex justify-between text-orange-600 font-semibold">
                                 <span>الخصم</span>
                                 <span>- {safeParseNumber(order.discount).toFixed(2)} ج.م</span>
                             </div>
                         )}
-                        <div className="flex justify-between border-t border-[#ccc] pt-2 font-bold text-lg">
-                            <span className="text-[#1A2D23]">صافي الطلب</span>
-                            <span className="text-[#2E5A44]">{safeParseNumber(order.net_total || order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                        <div className="flex justify-between border-t border-[#ccc] pt-2 font-black text-xl sm:text-2xl">
+                            <span className="text-[#1A2D23] font-black">صافي الطلب</span>
+                            <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{safeParseNumber(order.net_total || order.total_price || order.total || 0).toFixed(2)} ج.م</span>
                         </div>
 
                         {/* Customer balance details */}
@@ -290,7 +290,7 @@ export function buildPrintHTML(order, appSettings = {}) {
     const date = order.date || '';
     const customer = order.customer || order.customer_name || 'عميل نقدي';
     const address = order.customer_address || '';
-    const customerPhone = order.customer_phone || order.customer_phone_number || '';
+    const customerPhone = order.customer_phone || order.customer_phone_number || order.phone || '';
     const products = order.products || order.items || [];
     const total = safeParseNumber(order.total || order.total_price || 0);
     const discount = safeParseNumber(order.discount || 0);
@@ -431,8 +431,8 @@ export function buildPrintHTML(order, appSettings = {}) {
             <p class="sub-type">فاتورة بيع</p>
             <div class="meta-info">
                 <div><strong>التاريخ:</strong> ${date}</div>
-                 <div>
-                    <strong>العميل:</strong> ${customer}
+                 <div style="font-size:15px; font-weight:bold; margin-top:2px; margin-bottom:2px;">
+                    <strong>العميل:</strong> <span style="font-size:16px; font-weight:bold;">${customer}</span>
                     ${previousBalance !== 0 ? `
                         <span style="margin-right:8px;font-size:11px;font-weight:bold;padding:2px 6px;border-radius:4px;${
                             previousBalance > 0 ? 'background-color:#FDEEEC;color:#C0392B;' : 'background-color:#EAF6EE;color:#2E5A44;'
@@ -464,9 +464,9 @@ export function buildPrintHTML(order, appSettings = {}) {
     </table>
     <div class="unit-count">إجمالي الوحدات: <strong>${totalUnits}</strong></div>
     <div class="totals">
-        <div><span>الإجمالي</span><span>${total.toFixed(2)} ج.م</span></div>
+        <div style="font-size:16px; font-weight:bold; display:flex; justify-content:space-between; margin-bottom:4px;"><span>الإجمالي</span><span style="font-size:17px; font-weight:bold;">${total.toFixed(2)} ج.م</span></div>
         ${discount > 0 ? `<div><span>الخصم</span><span>- ${discount.toFixed(2)} ج.م</span></div>` : ''}
-        <div class="net"><span>صافي قيمة الطلب</span><span>${net_total.toFixed(2)} ج.م</span></div>
+        <div class="net" style="font-size:19px; font-weight:800;"><span>صافي قيمة الطلب</span><span style="font-size:20px; font-weight:black;">${net_total.toFixed(2)} ج.م</span></div>
         ${balanceHtml}
         <div style="margin-top:6px;font-size:13px;display:flex;justify-content:space-between"><span>المبلغ المدفوع</span><span style="font-weight:bold;color:#2E5A44">${paidAmount.toFixed(2)} ج.م</span></div>
         ${finalBalanceHtml}
