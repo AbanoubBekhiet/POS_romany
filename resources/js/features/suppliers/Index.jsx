@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput, Badge } from '../../shared/components'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import {
     Plus, Phone, MapPin, Trash2, Edit2, X,
     Package, Check, AlertCircle,
@@ -132,6 +133,7 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
     const [notes, setNotes]       = useState('')
     const [paymentType, setPaymentType] = useState('cash') // 'cash' | 'credit'
     const [submitting, setSubmitting] = useState(false)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     const addItem    = () => setItems([...items, { product_id: '', quantity: 1, price: '' }])
     const removeItem = (idx) => setItems(items.filter((_, i) => i !== idx))
@@ -298,6 +300,7 @@ function EditModal({ supplier, onClose }) {
         address:      supplier.address === '—' ? '' : supplier.address,
     })
     const [submitting, setSubmitting] = useState(false)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     const handleSubmit = (e) => {
         e.preventDefault()
@@ -350,6 +353,7 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
 
     const [form, setForm] = useState({ name: '', contact_name: '', phone: '', address: '' })
     const [submitting, setSubmitting] = useState(false)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     // Infinite Scroll States
     const [loadedSuppliers, setLoadedSuppliers] = useState(suppliers.data || [])
@@ -432,10 +436,18 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
     }
 
     const handleDelete = (id) => {
-        if (!window.confirm('هل أنت متأكد من حذف بيانات هذا المورد؟')) return
-        router.delete(`/suppliers/${id}`, {
-            onSuccess: () => setNotice({ type: 'success', text: 'تم حذف المورد.' })
-        })
+        setDeleteTarget(id)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/suppliers/${deleteTarget}`, {
+                onSuccess: () => {
+                    setNotice({ type: 'success', text: 'تم حذف المورد.' })
+                    setDeleteTarget(null)
+                }
+            })
+        }
     }
 
     const fieldInput = (label, key, type = 'text', placeholder = '') => (
@@ -566,6 +578,15 @@ export default function SuppliersIndex({ suppliers = { data: [], current_page: 1
                     )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف المورد"
+                message="هل أنت متأكد من حذف بيانات هذا المورد؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </AppLayout>
     )
 }

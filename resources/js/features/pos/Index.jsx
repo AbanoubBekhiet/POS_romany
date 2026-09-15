@@ -275,11 +275,28 @@ export default function POSIndex({ products: paginationData, categories, custome
     // ── Direct print: opens a pre-styled window with correct @page size ──
     const handleDirectPrint = (receiptData, settings = {}) => {
         const html = buildPrintHTML(receiptData, settings)
-        const w = window.open('', '_blank', 'width=800,height=700')
-        w.document.write(html)
-        w.document.close()
-        w.focus()
-        setTimeout(() => { w.print(); w.close() }, 400)
+        fetch('/print-receipt', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
+            },
+            body: JSON.stringify({ html })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
+                const w = window.open('', '_blank', 'width=800,height=700');
+                w.document.write(html);
+                w.document.close();
+                w.focus();
+                setTimeout(() => { w.print(); w.close(); }, 400);
+            }
+        })
+        .catch(() => {
+            alert('حدث خطأ في الاتصال بالخدمة.');
+        });
     }
 
     return (

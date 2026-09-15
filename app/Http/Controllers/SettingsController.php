@@ -61,7 +61,17 @@ class SettingsController extends Controller
             Setting::set('receipt_logo', '');
         }
 
-        session()->flash('success', 'تم حفظ الإعدادات بنجاح!');
-        return redirect()->route('settings');
+        return redirect()->back()->with('success', 'تم حفظ الإعدادات بنجاح');
+    }
+
+    public function resetProductsQuantities()
+    {
+        try {
+            \App\Models\Product::query()->update(['stock' => 0]);
+            return redirect()->back()->with('success', 'تم تصفير كميات جميع المنتجات بنجاح');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Failed to reset products quantities: " . $e->getMessage());
+            return redirect()->back()->with('error', 'حدث خطأ أثناء تصفير الكميات');
+        }
     }
 }

@@ -7,7 +7,8 @@ import OrderDetailsModal from './components/OrderDetailsModal'
 import { buildPrintHTML } from './components/OrderDetailsModal'
 import DiscountModal from './components/DiscountModal'
 import ReturnModal from './components/ReturnModal'
-import { X } from 'lucide-react'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { X, Trash2 } from 'lucide-react'
 
 
 export default function OrdersIndex({
@@ -38,7 +39,10 @@ export default function OrdersIndex({
     // Modals
     const [detailsOrder, setDetailsOrder] = useState(null)      // full order with products
     const [discountOrder, setDiscountOrder] = useState(null)    // row-level data
-    const [returnOrder, setReturnOrder] = useState(null)        // full order with products
+    const [returnOrder, setReturnOrder] = useState(null)
+    const [deleteTarget, setDeleteTarget] = useState(null)        // full order with products
+    const [confirmAllPhase1, setConfirmAllPhase1] = useState(false)
+    const [confirmAllPhase2, setConfirmAllPhase2] = useState(false)
 
     const [loadingDetails, setLoadingDetails] = useState(false)
 
@@ -130,9 +134,24 @@ export default function OrdersIndex({
     }
 
     const handleDelete = (orderId) => {
-        if (confirm('هل أنت متأكد من حذف هذا الطلب؟')) {
-            router.delete(`/orders/${orderId}`, { preserveScroll: true })
+        setDeleteTarget(orderId)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/orders/${deleteTarget}`, { preserveScroll: true })
+            setDeleteTarget(null)
         }
+    }
+
+    const confirmAllPhase1Proceed = () => {
+        setConfirmAllPhase1(false)
+        setConfirmAllPhase2(true)
+    }
+
+    const confirmAllPhase2Proceed = () => {
+        router.delete('/orders/delete-all', { preserveScroll: true, onSuccess: () => setLoadedOrders([]) })
+        setConfirmAllPhase2(false)
     }
 
     const thStyle = { color: '#B8B5AE', borderBottom: '1px solid #EAE8E2', backgroundColor: '#FAF9F6' }
@@ -169,8 +188,16 @@ export default function OrdersIndex({
             )}
 
             {/* Toolbar */}
-            <div className="flex mb-6" dir="rtl">
+            <div className="flex justify-between items-center mb-6" dir="rtl">
                 <SearchInput placeholder="البحث عن الطلبات..." value={search} onChange={(e) => setSearch(e.target.value)} className="sm:w-72" />
+                <button
+                    onClick={() => setConfirmAllPhase1(true)}
+                    className="px-4 py-2 rounded-xl text-sm font-bold border transition-all hover:bg-[#FDEEEC] flex items-center gap-2"
+                    style={{ borderColor: '#E8A09A', color: '#C0392B' }}
+                >
+                    <Trash2 className="w-4 h-4" />
+                    حذف جميع الطلبات
+                </button>
             </div>
 
             {/* Table */}
@@ -231,6 +258,33 @@ export default function OrdersIndex({
                     <div className="w-6 h-6 border-2 border-[#2E5A44] border-t-transparent rounded-full animate-spin" />
                 </div>
             )}
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف الطلب"
+                message="هل أنت متأكد من حذف هذا الطلب؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
+
+            <ConfirmDialog
+                open={confirmAllPhase1}
+                title="تأكيد الحذف (الخطوة 1 من 2)"
+                message="هل أنت متأكد أنك تريد حذف جميع الطلبات؟ هذه العملية ستؤدي إلى مسح سجل المبيعات بالكامل."
+                confirmLabel="نعم، أريد الحذف"
+                onConfirm={confirmAllPhase1Proceed}
+                onCancel={() => setConfirmAllPhase1(false)}
+            />
+
+            <ConfirmDialog
+                open={confirmAllPhase2}
+                title="تأكيد نهائي (الخطوة 2 من 2)"
+                message="تحذير أخير: لا يمكن التراجع عن هذا الإجراء إطلاقاً. هل أنت متأكد تماماً من حذف جميع الطلبات نهائياً؟"
+                confirmLabel="تأكيد الحذف النهائي"
+                onConfirm={confirmAllPhase2Proceed}
+                onCancel={() => setConfirmAllPhase2(false)}
+            />
         </AppLayout>
     )
 }

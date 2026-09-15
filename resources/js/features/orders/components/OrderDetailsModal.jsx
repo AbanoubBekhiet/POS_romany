@@ -14,11 +14,28 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
     const { appSettings } = usePage().props
     const handlePrint = () => {
         const printContent = buildPrintHTML(order, appSettings)
-        const w = window.open('', '_blank', 'width=800,height=700')
-        w.document.write(printContent)
-        w.document.close()
-        w.focus()
-        setTimeout(() => { w.print(); w.close() }, 400)
+        fetch('/print-receipt', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
+            },
+            body: JSON.stringify({ html: printContent })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
+                const w = window.open('', '_blank', 'width=800,height=700');
+                w.document.write(printContent);
+                w.document.close();
+                w.focus();
+                setTimeout(() => { w.print(); w.close(); }, 400);
+            }
+        })
+        .catch(() => {
+            alert('حدث خطأ في الاتصال بالخدمة.');
+        });
     }
 
     return (

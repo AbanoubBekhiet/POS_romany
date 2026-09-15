@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
-import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, FileText } from 'lucide-react'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, FileText, Trash2 } from 'lucide-react'
 
 export default function SettingsIndex({ settings = {} }) {
     const { flash } = usePage().props
@@ -14,6 +15,8 @@ export default function SettingsIndex({ settings = {} }) {
     const [logoPreview, setLogoPreview] = useState(settings.receipt_logo_url || null)
     const [logoRemoved, setLogoRemoved] = useState(false)
     const [processing, setProcessing]   = useState(false)
+    const [confirmResetPhase1, setConfirmResetPhase1] = useState(false)
+    const [confirmResetPhase2, setConfirmResetPhase2] = useState(false)
     const fileRef = useRef(null)
 
     const handleLogoChange = (e) => {
@@ -48,6 +51,16 @@ export default function SettingsIndex({ settings = {} }) {
             forceFormData: true,
             onFinish: () => setProcessing(false),
         })
+    }
+
+    const confirmResetPhase1Proceed = () => {
+        setConfirmResetPhase1(false)
+        setConfirmResetPhase2(true)
+    }
+
+    const confirmResetPhase2Proceed = () => {
+        router.post('/settings/reset-products-quantities')
+        setConfirmResetPhase2(false)
     }
 
     const inputClass = "w-full px-4 py-3 rounded-xl text-sm font-medium focus:outline-none transition-all"
@@ -246,8 +259,17 @@ export default function SettingsIndex({ settings = {} }) {
                     </div>
 
 
-                    {/* Save */}
-                    <div className="flex justify-end">
+                    {/* Actions */}
+                    <div className="flex justify-between items-center border-t border-[#EAE8E2] pt-6 mt-6">
+                        <button
+                            type="button"
+                            onClick={() => setConfirmResetPhase1(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border transition-all hover:bg-[#FDEEEC]"
+                            style={{ borderColor: '#E8A09A', color: '#C0392B' }}
+                        >
+                            <Trash2 className="w-4 h-4" />
+                            تصفير كميات المنتجات
+                        </button>
                         <button
                             type="submit"
                             disabled={processing}
@@ -260,6 +282,24 @@ export default function SettingsIndex({ settings = {} }) {
                     </div>
                 </form>
             </div>
+
+            <ConfirmDialog
+                open={confirmResetPhase1}
+                title="تصفير كميات المنتجات (الخطوة 1 من 2)"
+                message="هل أنت متأكد أنك تريد جعل كمية جميع المنتجات صفر؟"
+                confirmLabel="نعم، أريد التصفير"
+                onConfirm={confirmResetPhase1Proceed}
+                onCancel={() => setConfirmResetPhase1(false)}
+            />
+
+            <ConfirmDialog
+                open={confirmResetPhase2}
+                title="تأكيد نهائي (الخطوة 2 من 2)"
+                message="تحذير أخير: سيتم تصفير كمية جميع المنتجات في المخزن لتصبح 0. هل أنت متأكد تماماً؟"
+                confirmLabel="تأكيد التصفير النهائي"
+                onConfirm={confirmResetPhase2Proceed}
+                onCancel={() => setConfirmResetPhase2(false)}
+            />
         </AppLayout>
     )
 }

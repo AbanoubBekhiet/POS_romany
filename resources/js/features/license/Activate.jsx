@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react'
-import { Key, ShieldAlert, CheckCircle, AlertCircle, Clock } from 'lucide-react'
+import { Key, CheckCircle, AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 
 export default function Activate() {
@@ -73,37 +73,6 @@ export default function Activate() {
                         </p>
                     </div>
 
-                    {/* Trial countdown (if trial still active) */}
-                    {!license?.is_activated && license?.is_trial && (
-                        <div
-                            className="rounded-2xl p-4 mb-6 flex items-center gap-3"
-                            style={{ backgroundColor: '#FEF9EE', border: '1.5px solid #F59E0B40' }}
-                        >
-                            <Clock className="w-5 h-5 flex-shrink-0" style={{ color: '#D97706' }} />
-                            <div>
-                                <p className="text-sm font-bold" style={{ color: '#92400E' }}>
-                                    الفترة التجريبية: متبقي {license.trial_days_remaining} {license.trial_days_remaining === 1 ? 'يوم' : 'أيام'}
-                                </p>
-                                <p className="text-xs mt-0.5" style={{ color: '#B45309' }}>
-                                    من أصل {license.trial_total_days} أيام مجانية
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Expired warning (trial ended, not activated) */}
-                    {!license?.is_activated && !license?.is_trial && (
-                        <div
-                            className="rounded-2xl p-4 mb-6 flex items-center gap-3"
-                            style={{ backgroundColor: '#FEF2F2', border: '1.5px solid #FCA5A540' }}
-                        >
-                            <ShieldAlert className="w-5 h-5 flex-shrink-0 text-red-500" />
-                            <div>
-                                <p className="text-sm font-bold text-red-700">انتهت الفترة التجريبية</p>
-                                <p className="text-xs mt-0.5 text-red-500">يرجى إدخال كود التفعيل للمتابعة</p>
-                            </div>
-                        </div>
-                    )}
 
                     {/* Already activated */}
                     {license?.is_activated && (
@@ -205,8 +174,8 @@ export default function Activate() {
                         </form>
                     )}
 
-                    {/* Go back to app if activated or still in trial */}
-                    {(license?.is_activated || license?.is_trial) && (
+                    {/* Go back to app if activated */}
+                    {license?.is_activated && (
                         <a
                             href="/"
                             className="w-full mt-4 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 hover:opacity-90 transition-all"

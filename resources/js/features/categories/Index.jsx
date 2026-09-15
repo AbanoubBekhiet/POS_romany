@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput } from '../../shared/components'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { Plus, Edit2, Trash2, X, Image as ImageIcon, UploadCloud } from 'lucide-react'
 
 export default function CategoriesIndex({ categories, filters }) {
@@ -24,6 +25,7 @@ export default function CategoriesIndex({ categories, filters }) {
     const [isAddOpen, setIsAddOpen] = useState(false)
     const [editingCategory, setEditingCategory] = useState(null)
     const [imagePreview, setImagePreview] = useState(null)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -91,8 +93,13 @@ export default function CategoriesIndex({ categories, filters }) {
     }
 
     const handleDelete = (id) => {
-        if (window.confirm('هل أنت متأكد من حذف هذا التصنيف؟')) {
-            router.delete(`/categories/${id}`)
+        setDeleteTarget(id)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/categories/${deleteTarget}`)
+            setDeleteTarget(null)
         }
     }
 
@@ -335,6 +342,15 @@ export default function CategoriesIndex({ categories, filters }) {
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف التصنيف"
+                message="هل أنت متأكد من حذف هذا التصنيف؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </AppLayout>
     )
 }

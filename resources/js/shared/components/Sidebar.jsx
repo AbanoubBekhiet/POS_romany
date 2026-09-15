@@ -15,12 +15,14 @@ import {
     Settings,
     Wallet,
     Building2,
+    Scale,
 } from 'lucide-react'
 
 const navItems = [
     { name: 'لوحة التحكم',  icon: LayoutDashboard, href: '/' },
     { name: 'المنتجات',    icon: Package,         href: '/products' },
     { name: 'التصنيفات',  icon: Layers,          href: '/categories' },
+    { name: 'الوحدات',    icon: Scale,           href: '/units' },
     { name: 'العملاء',    icon: Users,           href: '/customers' },
     { name: 'حسابات العملاء', icon: Wallet,     href: '/customers-accounts' },
     { name: 'الطلبات',    icon: ClipboardList,   href: '/orders' },

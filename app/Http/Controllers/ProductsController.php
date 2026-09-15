@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\Setting;
 use Inertia\Inertia;
 use App\Imports\SimpleArrayImport;
 use Maatwebsite\Excel\Facades\Excel;
@@ -49,7 +50,8 @@ class ProductsController extends Controller
         });
         
         $categories = Category::all(['id', 'name']);
-        
+        $unitsList  = \App\Models\Unit::pluck('name')->toArray();
+
         return Inertia::render('products/Index', [
             'products' => [
                 'data'         => $products,
@@ -58,6 +60,7 @@ class ProductsController extends Controller
             ],
             'total_count' => Product::count(),
             'categories'  => $categories,
+            'unitsList'   => $unitsList,
             'filters'     => [
                 'search'      => $search,
                 'category_id' => $categoryId
@@ -71,7 +74,7 @@ class ProductsController extends Controller
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
             'stock'                  => 'required|integer|min:0',
-            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة,قطعة',
+            'unit'                   => 'required|exists:units,name',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
             'description'            => 'nullable|string',
@@ -106,7 +109,7 @@ class ProductsController extends Controller
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
             'stock'                  => 'required|integer|min:0',
-            'unit'                   => 'required|in:شكارة,علبة,كرتونة,شريط,دستة,لفة,قطعة',
+            'unit'                   => 'required|exists:units,name',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
             'description'            => 'nullable|string',
@@ -222,7 +225,6 @@ class ProductsController extends Controller
 
             $imported = 0;
             $skipped  = 0;
-            $validUnits = ['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'];
 
             \Illuminate\Support\Facades\DB::beginTransaction();
             foreach ($rows as $row) {
@@ -244,6 +246,7 @@ class ProductsController extends Controller
                 $costPrice      = isset($map['cost_price']) && isset($row[$map['cost_price']]) ? floatval(trim($row[$map['cost_price']] ?? '0')) : 0;
                 $stock          = isset($map['stock']) && isset($row[$map['stock']]) ? intval(trim($row[$map['stock']] ?? '0')) : 0;
                 $unit           = isset($map['unit']) && isset($row[$map['unit']]) ? trim($row[$map['unit']] ?? '') : 'علبة';
+                $validUnits = \App\Models\Unit::pluck('name')->toArray();
                 if (!in_array($unit, $validUnits)) { $unit = 'علبة'; }
                 $numberOfItems  = isset($map['number_of_items_in_unit']) && isset($row[$map['number_of_items_in_unit']]) ? intval(trim($row[$map['number_of_items_in_unit']] ?? '1')) : 1;
                 $description    = isset($map['description']) && isset($row[$map['description']]) ? trim($row[$map['description']] ?? '') : null;
@@ -273,4 +276,38 @@ class ProductsController extends Controller
 
         return redirect()->route('products');
     }
+
+    public function export(Request $request)
+    {
+        $request->validate([
+            'format'     => 'required|in:excel,pdf',
+            'categories' => 'nullable|array',
+            'categories.*' => 'exists:categories,id',
+        ]);
+
+        $format = $request->input('format');
+        $categoryIds = $request->input('categories');
+
+        // Excel/CSV Export
+        if ($format === 'excel') {
+            return Excel::download(new \App\Exports\ProductsExport($categoryIds), 'products.csv', \Maatwebsite\Excel\Excel::CSV);
+        }
+
+        // PDF Export
+        $query = Product::with('category');
+        if (!empty($categoryIds)) {
+            $query->whereIn('category_id', $categoryIds);
+        }
+        $products = $query->get();
+        $paperSize = Setting::get('receipt_size', 'A4');
+
+        $pdf = \Mccarlosen\LaravelMpdf\Facades\LaravelMpdf::loadView('exports.products', ['products' => $products], [], [
+            'format' => $paperSize,
+            'default_font' => 'sans-serif',
+            'mode' => 'utf-8',
+        ]);
+
+        return $pdf->download('products.pdf');
+    }
 }
+

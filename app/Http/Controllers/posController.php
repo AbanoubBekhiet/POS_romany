@@ -362,4 +362,25 @@ class posController extends Controller
 
         return redirect()->route('pos');
     }
+    public function printReceipt(Request $request)
+    {
+        $html = $request->input('html');
+        if ($html && class_exists(\Native\Desktop\Facades\System::class)) {
+            try {
+                $printers = \Native\Desktop\Facades\System::printers();
+                if (empty($printers)) {
+                    return response()->json(['success' => false, 'message' => 'لا توجد أي طابعة معرفة على الجهاز']);
+                }
+                
+                \Native\Desktop\Facades\System::print($html, null, [
+                    'silent' => true,
+                    'pageSize' => \App\Models\Setting::get('receipt_size', 'A4')
+                ]);
+                return response()->json(['success' => true]);
+            } catch (\Exception $e) {
+                return response()->json(['success' => false, 'message' => 'حدث خطأ أثناء الطباعة المباشرة']);
+            }
+        }
+        return response()->json(['success' => false, 'message' => 'نظام سطح المكتب غير متوفر']);
+    }
 }

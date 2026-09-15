@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use App\Services\LicenseService;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -36,8 +35,6 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $license = app(LicenseService::class);
-
         return [
             ...parent::share($request),
             'flash' => [
@@ -54,7 +51,6 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'appSettings' => fn () => $this->getAppSettings(),
-            'license'     => fn () => $license->status(),
         ];
     }
 

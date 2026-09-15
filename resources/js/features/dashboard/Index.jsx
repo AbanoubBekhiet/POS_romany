@@ -1,5 +1,4 @@
 import AppLayout from '../../shared/layouts/AppLayout'
-import RecentOrders from './components/RecentOrders'
 import TopProducts from './components/TopProducts'
 import SalesChart from './components/SalesChart'
 
@@ -17,9 +16,6 @@ export default function DashboardIndex({
                 </div>
                 <TopProducts topProducts={topProducts} />
             </div>
-
-            {/* Recent Orders */}
-            <RecentOrders recentOrders={recentOrders} />
         </AppLayout>
     )
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput, Button, Badge } from '../../shared/components'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { Plus, Mail, Phone, MapPin, Store, Tag, X, Edit2, Trash2, UploadCloud, Info, Eye, Download } from 'lucide-react'
 
 export default function CustomersIndex({ customers = { data: [], current_page: 1, next_page: null }, filters = {} }) {
@@ -25,6 +26,7 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
     const [editingCustomer, setEditingCustomer] = useState(null)
     const [isImportOpen, setIsImportOpen] = useState(false)
     const [importFile, setImportFile] = useState(null)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     // Infinite Scroll States
     const [loadedCustomers, setLoadedCustomers] = useState(customers.data || [])
@@ -141,8 +143,13 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
     }
 
     const handleDelete = (id) => {
-        if (window.confirm('هل أنت متأكد من حذف هذا العميل؟')) {
-            router.delete(`/customers/${id}`)
+        setDeleteTarget(id)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/customers/${deleteTarget}`)
+            setDeleteTarget(null)
         }
     }
 
@@ -354,13 +361,12 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                         {errors.name && <p className="text-xs text-red-500">{errors.name}</p>}
                                     </div>
                                     <div className="space-y-1 text-right">
-                                        <label className="text-xs font-bold text-[#7C7870]">اسم المحل / المزرعة *</label>
+                                        <label className="text-xs font-bold text-[#7C7870]">اسم المحل</label>
                                         <input
                                             type="text"
                                             value={data.shop_name}
                                             onChange={e => setData('shop_name', e.target.value)}
                                             className="w-full px-3 py-2 border border-[#EAE8E2] rounded-xl text-sm focus:outline-none focus:border-[#2E5A44]"
-                                            required
                                         />
                                         {errors.shop_name && <p className="text-xs text-red-500">{errors.shop_name}</p>}
                                     </div>
@@ -447,13 +453,12 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                         {errors.name && <p className="text-xs text-red-500">{errors.name}</p>}
                                     </div>
                                     <div className="space-y-1 text-right">
-                                        <label className="text-xs font-bold text-[#7C7870]">اسم المحل / المزرعة *</label>
+                                        <label className="text-xs font-bold text-[#7C7870]">اسم المحل</label>
                                         <input
                                             type="text"
                                             value={data.shop_name}
                                             onChange={e => setData('shop_name', e.target.value)}
                                             className="w-full px-3 py-2 border border-[#EAE8E2] rounded-xl text-sm focus:outline-none focus:border-[#2E5A44]"
-                                            required
                                         />
                                         {errors.shop_name && <p className="text-xs text-red-500">{errors.shop_name}</p>}
                                     </div>
@@ -541,7 +546,7 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                                         name, shop_name, phone, address, email, category_of_place
                                     </div>
                                     <p className="text-[10px] text-[#9A978F]">
-                                        * أعمدة "name" و "shop_name" مطلوبة أساسياً (ويمكن استخدام المسميات بالعربية: الاسم، اسم المحل).
+                                        * عمود "name" مطلوب أساسياً (ويمكن استخدام المسميات بالعربية: الاسم).
                                     </p>
                                     <button
                                         type="button"
@@ -586,6 +591,15 @@ export default function CustomersIndex({ customers = { data: [], current_page: 1
                     </div>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف العميل"
+                message="هل أنت متأكد من حذف هذا العميل؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </AppLayout>
     )
 }

@@ -4,6 +4,7 @@ import OrderDetailsModal, { buildPrintHTML } from '../../orders/components/Order
 import DiscountModal from '../../orders/components/DiscountModal'
 import ReturnModal from '../../orders/components/ReturnModal'
 import OrderRow from '../../orders/components/OrderRow'
+import ConfirmDialog from '../../../shared/components/ConfirmDialog'
 
 export default function RecentOrders({ recentOrders = [] }) {
     const { appSettings } = usePage().props
@@ -11,6 +12,7 @@ export default function RecentOrders({ recentOrders = [] }) {
     const [discountOrder, setDiscountOrder] = useState(null)
     const [returnOrder, setReturnOrder] = useState(null)
     const [loadingDetails, setLoadingDetails] = useState(false)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     const fetchFull = async (order, callback) => {
         setLoadingDetails(true)
@@ -26,17 +28,39 @@ export default function RecentOrders({ recentOrders = [] }) {
     const handlePrint = (order) => {
         fetchFull(order, (fullOrder) => {
             const html = buildPrintHTML(fullOrder, appSettings || {})
-            const w = window.open('', '_blank', 'width=800,height=700')
-            w.document.write(html)
-            w.document.close()
-            w.focus()
-            setTimeout(() => { w.print(); w.close() }, 400)
+            fetch('/print-receipt', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: JSON.stringify({ html })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
+                    const w = window.open('', '_blank', 'width=800,height=700');
+                    w.document.write(html);
+                    w.document.close();
+                    w.focus();
+                    setTimeout(() => { w.print(); w.close(); }, 400);
+                }
+            })
+            .catch(() => {
+                alert('حدث خطأ في الاتصال بالخدمة.');
+            });
         })
     }
 
     const handleDelete = (orderId) => {
-        if (confirm('هل أنت متأكد من حذف هذا الطلب؟')) {
-            router.delete(`/orders/${orderId}`, { preserveScroll: true })
+        setDeleteTarget(orderId)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/orders/${deleteTarget}`, { preserveScroll: true })
+            setDeleteTarget(null)
         }
     }
 
@@ -120,6 +144,15 @@ export default function RecentOrders({ recentOrders = [] }) {
                     )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف الطلب"
+                message="هل أنت متأكد من حذف هذا الطلب؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </>
     )
 }

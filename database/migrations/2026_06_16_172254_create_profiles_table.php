@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('address')->nullable();
-            $table->string('shop_name');
+            $table->string('shop_name')->nullable();
             $table->string('phone_number')->nullable();
             $table->timestamps();
         });

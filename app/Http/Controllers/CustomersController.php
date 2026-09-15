@@ -68,7 +68,7 @@ class CustomersController extends Controller
             'email' => 'nullable|email|unique:users,email|max:255',
             'phone_number' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:255',
-            'shop_name' => 'required|string|max:255',
+            'shop_name' => 'nullable|string|max:255',
             'category_of_place' => 'nullable|string|max:255',
         ]);
 
@@ -82,10 +82,10 @@ class CustomersController extends Controller
 
             Profile::create([
                 'user_id' => $user->id,
-                'phone_number' => $request->phone_number,
-                'address' => $request->address,
-                'shop_name' => $request->shop_name,
-                'category_of_place' => $request->category_of_place,
+                'phone_number' => $request->phone_number ?? '',
+                'address' => $request->address ?? '',
+                'shop_name' => $request->shop_name ?? '',
+                'category_of_place' => $request->category_of_place ?? '',
             ]);
 
             DB::commit();
@@ -108,7 +108,7 @@ class CustomersController extends Controller
             'email' => 'nullable|email|unique:users,email,' . $user->id . '|max:255',
             'phone_number' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:255',
-            'shop_name' => 'required|string|max:255',
+            'shop_name' => 'nullable|string|max:255',
             'category_of_place' => 'nullable|string|max:255',
         ]);
 
@@ -122,10 +122,10 @@ class CustomersController extends Controller
             $profile = Profile::updateOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'phone_number' => $request->phone_number,
-                    'address' => $request->address,
-                    'shop_name' => $request->shop_name,
-                    'category_of_place' => $request->category_of_place,
+                    'phone_number' => $request->phone_number ?? '',
+                    'address' => $request->address ?? '',
+                    'shop_name' => $request->shop_name ?? '',
+                    'category_of_place' => $request->category_of_place ?? '',
                 ]
             );
 
@@ -359,9 +359,9 @@ class CustomersController extends Controller
                 }
             }
 
-            // Validate headers: name and shop_name are required
-            if (!isset($map['name']) || !isset($map['shop_name'])) {
-                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على عمودين رئيسيين باسم "الاسم" و "اسم المحل".');
+            // Validate headers: name is required
+            if (!isset($map['name'])) {
+                session()->flash('error', 'تنسيق الملف غير صحيح! يجب أن يحتوي الملف على عمود رئيسي باسم "الاسم".');
                 return redirect()->back();
             }
 
@@ -370,15 +370,15 @@ class CustomersController extends Controller
 
             DB::beginTransaction();
             foreach ($rows as $row) {
-                if (empty($row) || !isset($row[$map['name']]) || !isset($row[$map['shop_name']])) {
+                if (empty($row) || !isset($row[$map['name']])) {
                     $skipped++;
                     continue;
                 }
 
                 $name     = trim($row[$map['name']]);
-                $shopName = trim($row[$map['shop_name']]);
+                $shopName = isset($map['shop_name']) && isset($row[$map['shop_name']]) ? trim($row[$map['shop_name']]) : null;
 
-                if (!$name || !$shopName) {
+                if (!$name) {
                     $skipped++;
                     continue;
                 }

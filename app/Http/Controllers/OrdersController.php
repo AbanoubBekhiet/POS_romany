@@ -259,6 +259,19 @@ class OrdersController extends Controller
         return redirect()->route('orders');
     }
 
+    public function deleteAll()
+    {
+        try {
+            Order::query()->delete();
+            session()->flash('success', 'تم حذف جميع الطلبات بنجاح!');
+        } catch (\Exception $e) {
+            Log::error("Failed to delete all orders: " . $e->getMessage());
+            session()->flash('error', 'حدث خطأ أثناء حذف جميع الطلبات.');
+        }
+
+        return redirect()->back();
+    }
+
     public function destroy($id)
     {
         $order = Order::findOrFail($id);

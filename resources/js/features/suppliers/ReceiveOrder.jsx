@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { ArrowRight, Plus, Trash2, Search, X, ShoppingCart, User, Phone, MapPin, Package, CheckCircle, AlertCircle } from 'lucide-react'
 import AppLayout from '../../shared/layouts/AppLayout'
 
@@ -101,12 +101,30 @@ function ProductSearchSelect({ products, value, onChange }) {
 }
 
 export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], products = [] }) {
+    const { flash } = usePage().props
     const [supplierId, setSupplierId] = useState(selectedSupplier?.id || '')
     const [items, setItems] = useState([{ product_id: '', quantity: 1, price: '' }])
     const [notes, setNotes] = useState('')
     const [paymentType, setPaymentType] = useState('cash')
     const [submitting, setSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
+    const [successMessage, setSuccessMessage] = useState('')
+
+    // Show flash messages from the server
+    useEffect(() => {
+        if (flash?.success) {
+            setSuccessMessage(flash.success)
+            setErrorMessage('')
+            const timer = setTimeout(() => setSuccessMessage(''), 6000)
+            return () => clearTimeout(timer)
+        }
+        if (flash?.error) {
+            setErrorMessage(flash.error)
+            setSuccessMessage('')
+            const timer = setTimeout(() => setErrorMessage(''), 8000)
+            return () => clearTimeout(timer)
+        }
+    }, [flash])
 
     const currentSupplier = suppliers.find(s => String(s.id) === String(supplierId)) || selectedSupplier
 
@@ -129,9 +147,17 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
 
     const totalUnits = items.reduce((sum, it) => sum + (parseInt(it.quantity) || 0), 0)
 
+    const resetForm = () => {
+        setItems([{ product_id: '', quantity: 1, price: '' }])
+        setNotes('')
+        setPaymentType('cash')
+        setErrorMessage('')
+    }
+
     const handleSubmit = (e) => {
         e.preventDefault()
         setErrorMessage('')
+        setSuccessMessage('')
 
         if (!supplierId) {
             setErrorMessage('يرجى اختيار المورد أولاً.')
@@ -150,6 +176,9 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
             notes,
             payment_type: paymentType
         }, {
+            onSuccess: () => {
+                resetForm()
+            },
             onError: (errs) => {
                 setSubmitting(false)
                 setErrorMessage(errs.error || 'حدث خطأ أثناء حفظ الطلب الوارد.')
@@ -174,10 +203,27 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                     </button>
                 </div>
 
+                {successMessage && (
+                    <div className="bg-[#EAF6EE] border border-[#ADCBBB] text-[#2E5A44] p-4 rounded-2xl text-sm font-semibold flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <CheckCircle className="w-5 h-5 flex-shrink-0" />
+                            <span>{successMessage}</span>
+                        </div>
+                        <button onClick={() => setSuccessMessage('')} className="opacity-70 hover:opacity-100 transition-opacity">
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                )}
+
                 {errorMessage && (
-                    <div className="bg-[#FDEEEC] border border-[#F5C2C0] text-[#C0392B] p-4 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                        <span>{errorMessage}</span>
+                    <div className="bg-[#FDEEEC] border border-[#F5C2C0] text-[#C0392B] p-4 rounded-2xl text-sm font-semibold flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                            <span>{errorMessage}</span>
+                        </div>
+                        <button onClick={() => setErrorMessage('')} className="opacity-70 hover:opacity-100 transition-opacity">
+                            <X className="w-4 h-4" />
+                        </button>
                     </div>
                 )}
 

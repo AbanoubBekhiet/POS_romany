@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { Button, SearchInput } from '../../shared/components'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download } from 'lucide-react'
+import ExportModal from './components/ExportModal'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput } from 'lucide-react'
 
-export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], filters = {} }) {
+export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], unitsList = [], filters = {} }) {
     const { flash } = usePage().props
     const [alert, setAlert] = useState(null)
 
@@ -31,6 +33,8 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
     const [imagePreview, setImagePreview] = useState(null)
     const [isImportOpen, setIsImportOpen] = useState(false)
     const [importFile, setImportFile] = useState(null)
+    const [isExportOpen, setIsExportOpen] = useState(false)
+    const [deleteTarget, setDeleteTarget] = useState(null)
 
     // Infinite Scroll States
     const [loadedProducts, setLoadedProducts] = useState(products.data || [])
@@ -116,7 +120,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
         price: '',
         cost_price: '',
         stock: '',
-        unit: 'علبة',
+        unit: unitsList[0] || 'علبة',
         number_of_items_in_unit: 1,
         category_id: '',
         description: '',
@@ -144,7 +148,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
             price: '',
             cost_price: '',
             stock: '',
-            unit: 'علبة',
+            unit: unitsList[0] || 'علبة',
             number_of_items_in_unit: 1,
             category_id: categories[0]?.id || '',
             description: '',
@@ -196,8 +200,13 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
     }
 
     const handleDelete = (product) => {
-        if (confirm('هل أنت متأكد من حذف هذا المنتج؟')) {
-            router.delete(`/products/${product.id}`)
+        setDeleteTarget(product)
+    }
+
+    const confirmDelete = () => {
+        if (deleteTarget) {
+            router.delete(`/products/${deleteTarget.id}`)
+            setDeleteTarget(null)
         }
     }
 
@@ -284,6 +293,13 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             <List className="w-4 h-4" />
                         </button>
                     </div>
+                    <button
+                        onClick={() => setIsExportOpen(true)}
+                        className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#EAE8E2] text-[#7C7870] transition-all hover:bg-[#FAF9F6] active:scale-95 flex items-center justify-center gap-2"
+                    >
+                        <FileOutput className="w-4 h-4" />
+                        تصدير المنتجات
+                    </button>
                     <button
                         onClick={() => setIsImportOpen(true)}
                         className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
@@ -502,7 +518,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     <select value={data.unit} onChange={(e) => setData('unit', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium appearance-none"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required>
-                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'].map((u) => (
+                                        {unitsList.map((u) => (
                                             <option key={u} value={u}>{u}</option>
                                         ))}
                                     </select>
@@ -655,7 +671,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     <select value={data.unit} onChange={(e) => setData('unit', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium appearance-none"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required>
-                                        {['شكارة', 'علبة', 'كرتونة', 'شريط', 'دستة', 'لفة', 'قطعة'].map((u) => (
+                                        {unitsList.map((u) => (
                                             <option key={u} value={u}>{u}</option>
                                         ))}
                                     </select>
@@ -705,6 +721,14 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                         </form>
                     </div>
                 </div>
+            )}
+
+            {/* Export Modal */}
+            {isExportOpen && (
+                <ExportModal
+                    categories={categories}
+                    onClose={() => setIsExportOpen(false)}
+                />
             )}
 
             {/* Import Excel/CSV Modal */}
@@ -777,6 +801,15 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                title="حذف المنتج"
+                message="هل أنت متأكد من حذف هذا المنتج؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </AppLayout>
     )
 }
