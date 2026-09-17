@@ -24,13 +24,32 @@ export default function OrdersIndex({
             const res = await fetch(`/orders/${order.raw_id}`, { headers: { Accept: 'application/json' } })
             const json = await res.json()
             const html = buildPrintHTML(json.order, appSettings || {})
-            const w = window.open('', '_blank', 'width=800,height=700')
-            w.document.write(html)
-            w.document.close()
-            w.focus()
-            setTimeout(() => { w.print(); w.close() }, 400)
+            
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            
+            const printRes = await fetch('/print-receipt', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {})
+                },
+                body: JSON.stringify({ html })
+            })
+            
+            const printJson = await printRes.json()
+            
+            if (printJson.success) {
+                setAlert({ type: 'success', message: 'تم طباعة الفاتورة بنجاح' })
+            } else {
+                const w = window.open('', '_blank', 'width=800,height=700')
+                w.document.write(html)
+                w.document.close()
+                w.focus()
+                setTimeout(() => { w.print(); w.close() }, 400)
+            }
         } catch {
-            setAlert({ type: 'error', message: 'تعذر تحميل تفاصيل الطلب للطباعة' })
+            setAlert({ type: 'error', message: 'تعذر طباعة تفاصيل الطلب' })
         } finally {
             setLoadingDetails(false)
         }
@@ -41,8 +60,6 @@ export default function OrdersIndex({
     const [discountOrder, setDiscountOrder] = useState(null)    // row-level data
     const [returnOrder, setReturnOrder] = useState(null)
     const [deleteTarget, setDeleteTarget] = useState(null)        // full order with products
-    const [confirmAllPhase1, setConfirmAllPhase1] = useState(false)
-    const [confirmAllPhase2, setConfirmAllPhase2] = useState(false)
 
     const [loadingDetails, setLoadingDetails] = useState(false)
 
@@ -144,16 +161,6 @@ export default function OrdersIndex({
         }
     }
 
-    const confirmAllPhase1Proceed = () => {
-        setConfirmAllPhase1(false)
-        setConfirmAllPhase2(true)
-    }
-
-    const confirmAllPhase2Proceed = () => {
-        router.delete('/orders/delete-all', { preserveScroll: true, onSuccess: () => setLoadedOrders([]) })
-        setConfirmAllPhase2(false)
-    }
-
     const thStyle = { color: '#B8B5AE', borderBottom: '1px solid #EAE8E2', backgroundColor: '#FAF9F6' }
 
     return (
@@ -190,14 +197,6 @@ export default function OrdersIndex({
             {/* Toolbar */}
             <div className="flex justify-between items-center mb-6" dir="rtl">
                 <SearchInput placeholder="البحث عن الطلبات..." value={search} onChange={(e) => setSearch(e.target.value)} className="sm:w-72" />
-                <button
-                    onClick={() => setConfirmAllPhase1(true)}
-                    className="px-4 py-2 rounded-xl text-sm font-bold border transition-all hover:bg-[#FDEEEC] flex items-center gap-2"
-                    style={{ borderColor: '#E8A09A', color: '#C0392B' }}
-                >
-                    <Trash2 className="w-4 h-4" />
-                    حذف جميع الطلبات
-                </button>
             </div>
 
             {/* Table */}
@@ -268,23 +267,6 @@ export default function OrdersIndex({
                 onCancel={() => setDeleteTarget(null)}
             />
 
-            <ConfirmDialog
-                open={confirmAllPhase1}
-                title="تأكيد الحذف (الخطوة 1 من 2)"
-                message="هل أنت متأكد أنك تريد حذف جميع الطلبات؟ هذه العملية ستؤدي إلى مسح سجل المبيعات بالكامل."
-                confirmLabel="نعم، أريد الحذف"
-                onConfirm={confirmAllPhase1Proceed}
-                onCancel={() => setConfirmAllPhase1(false)}
-            />
-
-            <ConfirmDialog
-                open={confirmAllPhase2}
-                title="تأكيد نهائي (الخطوة 2 من 2)"
-                message="تحذير أخير: لا يمكن التراجع عن هذا الإجراء إطلاقاً. هل أنت متأكد تماماً من حذف جميع الطلبات نهائياً؟"
-                confirmLabel="تأكيد الحذف النهائي"
-                onConfirm={confirmAllPhase2Proceed}
-                onCancel={() => setConfirmAllPhase2(false)}
-            />
         </AppLayout>
     )
 }

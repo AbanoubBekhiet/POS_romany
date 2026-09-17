@@ -92,25 +92,8 @@ class OrdersController extends Controller
                 'profit'   => $newProfit,
             ]);
 
-            // Adjust Customer Balance/Debt if order belongs to a customer and discount changed
-            if ($order->user_id && $discountDelta != 0) {
-                $orderLabel = '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
-                $transactionAmount = -$discountDelta; // Negative reduces debt (or adds to credit), positive increases debt (or reduces credit)
-
-                $description = $discountDelta > 0
-                    ? "تطبيق/زيادة خصم بقيمة {$discountDelta} ج.م على طلب {$orderLabel}"
-                    : "تخفيض الخصم بقيمة " . abs($discountDelta) . " ج.م على طلب {$orderLabel}";
-
-                CustomerTransaction::create([
-                    'user_id'     => $order->user_id,
-                    'order_id'    => $order->id,
-                    'amount'      => $transactionAmount,
-                    'description' => $description,
-                ]);
-            }
-
             DB::commit();
-            session()->flash('success', 'تم تطبيق وتعديل الخصم وتحديث حساب العميل بنجاح.');
+            session()->flash('success', 'تم تطبيق الخصم بنجاح.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Failed to apply discount on order {$id}: " . $e->getMessage());

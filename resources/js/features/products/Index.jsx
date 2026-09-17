@@ -26,7 +26,6 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
 
     const [search, setSearch] = useState(filters?.search || '')
     const [selectedCategory, setSelectedCategory] = useState(filters?.category_id || 'all')
-    const [viewMode, setViewMode] = useState('grid')
     
     const [isAddOpen, setIsAddOpen] = useState(false)
     const [editingProduct, setEditingProduct] = useState(null)
@@ -263,74 +262,48 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
             )}
 
             {/* Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6" dir="rtl">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
-                    <SearchInput
-                        placeholder="البحث عن المنتجات..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="sm:w-72"
-                    />
+            <div className="flex flex-col gap-4 mb-6" dir="rtl">
+                {/* Row 1: Categories */}
+                <div className="w-full">
                     <CategoryFilter
                         categories={categories}
                         selected={selectedCategory}
                         onChange={setSelectedCategory}
                     />
                 </div>
-                <div className="flex items-center gap-2">
-                    {/* View Toggle */}
-                    <div className="flex items-center bg-[#EAE8E2] rounded-xl p-1">
-                        <button
-                            onClick={() => setViewMode('grid')}
-                            className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-primary-600' : 'text-[#7C7870]'}`}
-                        >
-                            <LayoutGrid className="w-4 h-4" />
-                        </button>
-                        <button
-                            onClick={() => setViewMode('list')}
-                            className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-primary-600' : 'text-[#7C7870]'}`}
-                        >
-                            <List className="w-4 h-4" />
-                        </button>
+                
+                {/* Row 2: Search and Actions */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex-1">
+                        <SearchInput
+                            placeholder="البحث عن المنتجات..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="sm:w-72"
+                        />
                     </div>
-                    <button
-                        onClick={() => setIsExportOpen(true)}
-                        className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#EAE8E2] text-[#7C7870] transition-all hover:bg-[#FAF9F6] active:scale-95 flex items-center justify-center gap-2"
-                    >
-                        <FileOutput className="w-4 h-4" />
-                        تصدير المنتجات
-                    </button>
-                    <button
-                        onClick={() => setIsImportOpen(true)}
-                        className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
-                    >
-                        <UploadCloud className="w-4 h-4" />
-                        استيراد من إكسل (CSV)
-                    </button>
-                    <Button icon={Plus} onClick={openAddModal}>إضافة منتج</Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            onClick={() => setIsExportOpen(true)}
+                            className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#EAE8E2] text-[#7C7870] transition-all hover:bg-[#FAF9F6] active:scale-95 flex items-center justify-center gap-2"
+                        >
+                            <FileOutput className="w-4 h-4" />
+                            تصدير المنتجات
+                        </button>
+                        <button
+                            onClick={() => setIsImportOpen(true)}
+                            className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
+                        >
+                            <UploadCloud className="w-4 h-4" />
+                            استيراد من إكسل (CSV)
+                        </button>
+                        <Button icon={Plus} onClick={openAddModal}>إضافة منتج</Button>
+                    </div>
                 </div>
             </div>
 
-            {/* Product Grid / List */}
-            {viewMode === 'grid' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-                    {loadedProducts.map((product, i) => (
-                        <div key={product.id} className="animate-fade-in" style={{ animationDelay: `${i * 40}ms` }}>
-                            <ProductCard 
-                                product={product} 
-                                onEdit={openEditModal}
-                                onDelete={handleDelete}
-                            />
-                        </div>
-                    ))}
-                    {loadedProducts.length === 0 && (
-                        <div className="col-span-full bg-white rounded-2xl p-12 text-center border border-[#EAE8E2]">
-                            <p className="text-sm font-semibold text-[#9A978F]">لم يتم العثور على أي منتج مطابق للبحث</p>
-                        </div>
-                    )}
-                </div>
-            ) : (
-                <div className="bg-white rounded-2xl border border-surface-100 overflow-hidden text-right" dir="rtl">
+            {/* Product List */}
+            <div className="bg-white rounded-2xl border border-surface-100 overflow-hidden text-right" dir="rtl">
                     <table className="w-full text-right">
                         <thead>
                             <tr className="border-b border-[#EAE8E2]" style={{ backgroundColor: '#FAF9F6' }}>
@@ -407,8 +380,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             )}
                         </tbody>
                     </table>
-                </div>
-            )}
+            </div>
 
             {/* Infinite Scroll Loader Target */}
             {nextPage && (

@@ -125,7 +125,7 @@ export default function Login() {
 
             {/* Footer */}
             <p className="text-[11px] mt-6 font-medium text-center" style={{ color: '#B8B5AE' }}>
-                أبو الدهب لمستلزمات الحدائق والزراعة © {new Date().getFullYear()}
+                جميع الحقوق محفوظة © {new Date().getFullYear()}
             </p>
         </div>
     )

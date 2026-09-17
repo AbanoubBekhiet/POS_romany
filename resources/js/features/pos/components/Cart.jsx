@@ -39,7 +39,7 @@ export default function Cart({
     const [showDropdown, setShowDropdown]         = useState(false)
     const [saveError, setSaveError]               = useState(false)
     const [errorMessage, setErrorMessage]         = useState('')
-    const [paymentType, setPaymentType]           = useState('آجل')
+    const [paymentType, setPaymentType]           = useState('كاش')
     const [paidAmount, setPaidAmount]             = useState('')
 
     const dropdownRef = useRef(null)
@@ -300,18 +300,32 @@ export default function Cart({
                         <p className="text-xs text-[#9A978F] mt-1">اضغط على أي منتج لإضافته</p>
                     </div>
                 ) : (
-                    <div className="space-y-1">
-                        {items.map((item) => (
-                            <CartItem
-                                key={item.id}
-                                item={item}
-                                onIncrement={onIncrement}
-                                onDecrement={onDecrement}
-                                onQuantityChange={onQuantityChange}
-                                onRemove={onRemove}
-                                onPriceChange={onPriceChange}
-                            />
-                        ))}
+                    <div className="overflow-x-auto w-full">
+                        <table className="w-full text-sm text-right">
+                            <thead className="text-xs text-[#5C5950] bg-[#FAF9F6] border-b border-[#EAE8E2]">
+                                <tr>
+                                    <th className="px-2 py-2 font-semibold text-right">اسم الصنف</th>
+                                    <th className="px-2 py-2 font-semibold text-center">الوحدة</th>
+                                    <th className="px-2 py-2 font-semibold text-right">السعر</th>
+                                    <th className="px-2 py-2 font-semibold text-center">الكمية</th>
+                                    <th className="px-2 py-2 font-semibold text-left">إجمالي منتج</th>
+                                    <th className="px-1 py-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#F0EEE8]">
+                                {items.map((item) => (
+                                    <CartItem
+                                        key={item.id}
+                                        item={item}
+                                        onIncrement={onIncrement}
+                                        onDecrement={onDecrement}
+                                        onQuantityChange={onQuantityChange}
+                                        onRemove={onRemove}
+                                        onPriceChange={onPriceChange}
+                                    />
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 )}
             </div>
