@@ -142,10 +142,10 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
     }
 
     const totalAmount = items.reduce((sum, it) => {
-        return sum + (parseInt(it.quantity) || 0) * (parseFloat(it.price) || 0)
+        return sum + (parseFloat(it.quantity) || 0) * (parseFloat(it.price) || 0)
     }, 0)
 
-    const totalUnits = items.reduce((sum, it) => sum + (parseInt(it.quantity) || 0), 0)
+    const totalUnits = items.reduce((sum, it) => sum + (parseFloat(it.quantity) || 0), 0)
 
     const resetForm = () => {
         setItems([{ product_id: '', quantity: 1, price: '' }])
@@ -164,7 +164,7 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
             return
         }
 
-        const validItems = items.filter(it => it.product_id && parseInt(it.quantity) > 0 && it.price !== '')
+        const validItems = items.filter(it => it.product_id && parseFloat(it.quantity) > 0 && it.price !== '')
         if (validItems.length === 0) {
             setErrorMessage('يرجى إضافة صنف واحد على الأقل مع تحديد الكمية وسعر الشراء.')
             return
@@ -324,7 +324,8 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                                             <div className="relative">
                                                 <input
                                                     type="number"
-                                                    min="1"
+                                                    step="any"
+                                                    min="0.01"
                                                     value={item.quantity}
                                                     onChange={e => updateItem(idx, 'quantity', e.target.value)}
                                                     className="w-full h-11 px-3 rounded-xl border border-[#D6D4CE] bg-white text-sm font-bold text-[#1A2D23] focus:outline-none focus:border-[#2E5A44]"
@@ -369,7 +370,7 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                                         {/* Subtotal line */}
                                         {item.product_id && item.quantity && item.price !== '' && (
                                             <div className="col-span-12 text-left text-xs font-bold text-[#2E5A44] pt-1 border-t border-[#EAE8E2]/60">
-                                                إجمالي الصنف: {(parseFloat(item.price) * parseInt(item.quantity || 0)).toFixed(2)} ج.م
+                                                إجمالي الصنف: {(parseFloat(item.price) * parseFloat(item.quantity || 0)).toFixed(2)} ج.م
                                             </div>
                                         )}
                                     </div>

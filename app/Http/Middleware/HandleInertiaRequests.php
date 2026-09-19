@@ -59,23 +59,35 @@ class HandleInertiaRequests extends Middleware
         try {
             $receiptName    = \App\Models\Setting::where('key', 'receipt_name')->value('value') ?? 'أبو الدهب';
             $receiptLogoVal = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
-            $receiptSize    = \App\Models\Setting::where('key', 'receipt_size')->value('value') ?? 'A4';
+
+            $receiptLogoBase64 = null;
+            if ($receiptLogoVal) {
+                $disk = \Illuminate\Support\Facades\Storage::disk('public');
+                if ($disk->exists($receiptLogoVal)) {
+                    $mime = $disk->mimeType($receiptLogoVal);
+                    $content = $disk->get($receiptLogoVal);
+                    $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
+                }
+            }
+
             $phone1         = \App\Models\Setting::where('key', 'phone1')->value('value') ?? '';
             $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
             return [
-                'receipt_name'     => $receiptName,
-                'receipt_logo_url' => $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null,
-                'receipt_size'     => $receiptSize,
-                'phone1'           => $phone1,
-                'phone2'           => $phone2,
+                'receipt_name'        => $receiptName,
+                'receipt_logo_url'    => $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null,
+                'receipt_logo_base64' => $receiptLogoBase64,
+
+                'phone1'              => $phone1,
+                'phone2'              => $phone2,
             ];
         } catch (\Exception $e) {
             return [
-                'receipt_name'     => 'أبو الدهب',
-                'receipt_logo_url' => null,
-                'receipt_size'     => 'A4',
-                'phone1'           => '',
-                'phone2'           => '',
+                'receipt_name'        => 'أبو الدهب',
+                'receipt_logo_url'    => null,
+                'receipt_logo_base64' => null,
+
+                'phone1'              => '',
+                'phone2'              => '',
             ];
         }
     }

@@ -5,6 +5,7 @@ import DiscountModal from '../../orders/components/DiscountModal'
 import ReturnModal from '../../orders/components/ReturnModal'
 import OrderRow from '../../orders/components/OrderRow'
 import ConfirmDialog from '../../../shared/components/ConfirmDialog'
+import { printA5 } from '../../../shared/utils/printA5'
 
 export default function RecentOrders({ recentOrders = [] }) {
     const { appSettings } = usePage().props
@@ -28,28 +29,7 @@ export default function RecentOrders({ recentOrders = [] }) {
     const handlePrint = (order) => {
         fetchFull(order, (fullOrder) => {
             const html = buildPrintHTML(fullOrder, appSettings || {})
-            fetch('/print-receipt', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
-                },
-                body: JSON.stringify({ html })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (!data.success) {
-                    alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
-                    const w = window.open('', '_blank', 'width=800,height=700');
-                    w.document.write(html);
-                    w.document.close();
-                    w.focus();
-                    setTimeout(() => { w.print(); w.close(); }, 400);
-                }
-            })
-            .catch(() => {
-                alert('حدث خطأ في الاتصال بالخدمة.');
-            });
+            printA5(html)
         })
     }
 

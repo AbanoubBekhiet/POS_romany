@@ -18,6 +18,8 @@ class Order extends Model
         'profit',
         'previous_balance',
         'credit_used',
+        'created_at',
+        'updated_at',
     ];
 
     public function user()

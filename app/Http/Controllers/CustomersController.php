@@ -166,13 +166,13 @@ class CustomersController extends Controller
 
         $paginator = \App\Models\Order::with(['products', 'returns'])
             ->where('user_id', $id)
-            ->latest()
+            ->orderByDesc('id')
             ->simplePaginate(15);
 
         $orders = collect($paginator->items())->map(function ($order) {
             $returnedMap = $order->returns->groupBy('product_id')->map(fn($r) => $r->sum('quantity'));
             return [
-                'id'            => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'id'            => (string) $order->id,
                 'raw_id'        => $order->id,
                 'items'         => $order->products->count(),
                 'total'         => number_format(floatval($order->total_price), 2) . ' ج.م',

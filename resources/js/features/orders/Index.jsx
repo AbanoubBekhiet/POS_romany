@@ -8,6 +8,7 @@ import { buildPrintHTML } from './components/OrderDetailsModal'
 import DiscountModal from './components/DiscountModal'
 import ReturnModal from './components/ReturnModal'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { printA5 } from '../../shared/utils/printA5'
 import { X, Trash2 } from 'lucide-react'
 
 
@@ -24,30 +25,7 @@ export default function OrdersIndex({
             const res = await fetch(`/orders/${order.raw_id}`, { headers: { Accept: 'application/json' } })
             const json = await res.json()
             const html = buildPrintHTML(json.order, appSettings || {})
-            
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-            
-            const printRes = await fetch('/print-receipt', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {})
-                },
-                body: JSON.stringify({ html })
-            })
-            
-            const printJson = await printRes.json()
-            
-            if (printJson.success) {
-                setAlert({ type: 'success', message: 'تم طباعة الفاتورة بنجاح' })
-            } else {
-                const w = window.open('', '_blank', 'width=800,height=700')
-                w.document.write(html)
-                w.document.close()
-                w.focus()
-                setTimeout(() => { w.print(); w.close() }, 400)
-            }
+            await printA5(html)
         } catch {
             setAlert({ type: 'error', message: 'تعذر طباعة تفاصيل الطلب' })
         } finally {

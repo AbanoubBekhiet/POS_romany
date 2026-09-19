@@ -40,7 +40,7 @@ class ProductsController extends Controller
                 'price'                 => floatval($product->price),
                 'cost_price'            => floatval($product->cost_price),
                 'description'           => $product->description,
-                'stock'                 => intval($product->stock),
+                'stock'                 => floatval($product->stock),
                 'unit'                  => $product->unit,
                 'number_of_items_in_unit' => intval($product->number_of_items_in_unit),
                 'category_id'           => $product->category_id,
@@ -73,7 +73,7 @@ class ProductsController extends Controller
             'name'                   => 'required|string|max:255',
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
-            'stock'                  => 'required|integer|min:0',
+            'stock'                  => 'required|numeric',
             'unit'                   => 'required|exists:units,name',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
@@ -108,7 +108,7 @@ class ProductsController extends Controller
             'name'                   => 'required|string|max:255',
             'price'                  => 'required|numeric|min:0',
             'cost_price'             => 'nullable|numeric|min:0',
-            'stock'                  => 'required|integer|min:0',
+            'stock'                  => 'required|numeric',
             'unit'                   => 'required|exists:units,name',
             'number_of_items_in_unit'=> 'required|integer|min:1',
             'category_id'            => 'required|exists:categories,id',
@@ -244,11 +244,11 @@ class ProductsController extends Controller
                 }
 
                 $costPrice      = isset($map['cost_price']) && isset($row[$map['cost_price']]) ? floatval(trim($row[$map['cost_price']] ?? '0')) : 0;
-                $stock          = isset($map['stock']) && isset($row[$map['stock']]) ? intval(trim($row[$map['stock']] ?? '0')) : 0;
+                $stock          = isset($map['stock']) && isset($row[$map['stock']]) ? floatval(trim($row[$map['stock']] ?? '0')) : 0;
                 $unit           = isset($map['unit']) && isset($row[$map['unit']]) ? trim($row[$map['unit']] ?? '') : 'علبة';
                 $validUnits = \App\Models\Unit::pluck('name')->toArray();
                 if (!in_array($unit, $validUnits)) { $unit = 'علبة'; }
-                $numberOfItems  = isset($map['number_of_items_in_unit']) && isset($row[$map['number_of_items_in_unit']]) ? intval(trim($row[$map['number_of_items_in_unit']] ?? '1')) : 1;
+                $numberOfItems  = isset($map['number_of_items_in_unit']) && isset($row[$map['number_of_items_in_unit']]) ? floatval(trim($row[$map['number_of_items_in_unit']] ?? '1')) : 1;
                 $description    = isset($map['description']) && isset($row[$map['description']]) ? trim($row[$map['description']] ?? '') : null;
 
                 $category = Category::firstOrCreate(['name' => $categoryName]);
@@ -299,7 +299,7 @@ class ProductsController extends Controller
             $query->whereIn('category_id', $categoryIds);
         }
         $products = $query->get();
-        $paperSize = Setting::get('receipt_size', 'A4');
+        $paperSize = 'A5';
 
         $pdf = \Mccarlosen\LaravelMpdf\Facades\LaravelMpdf::loadView('exports.products', ['products' => $products], [], [
             'format' => $paperSize,

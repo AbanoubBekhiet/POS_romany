@@ -1,13 +1,18 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react'
 
-export default function CartItem({ item, onIncrement, onDecrement, onQuantityChange, onRemove, onPriceChange }) {
+export default function CartItem({ index, item, onIncrement, onDecrement, onQuantityChange, onRemove, onPriceChange }) {
     const [isEditing, setIsEditing] = useState(false)
     const [tempPrice, setTempPrice] = useState(item.price)
     const [tempQty, setTempQty] = useState(item.quantity)
+    const qtyFocusedRef = useRef(false)
 
     useEffect(() => {
-        setTempQty(item.quantity)
+        // Only sync from parent when the input is NOT focused
+        // This prevents overwriting intermediate input like "1." or "2,"
+        if (!qtyFocusedRef.current) {
+            setTempQty(item.quantity)
+        }
     }, [item.quantity])
 
     useEffect(() => {
@@ -24,20 +29,50 @@ export default function CartItem({ item, onIncrement, onDecrement, onQuantityCha
     }
 
     const handleQtyChange = (e) => {
-        const valStr = e.target.value
-        setTempQty(valStr)
-        const val = parseInt(valStr, 10)
-        if (!isNaN(val) && val > 0) onQuantityChange(item.id, val)
+        let valStr = e.target.value;
+        
+        // Convert Arabic/Indic numerals to English
+        const arabicNumbers = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
+        for (let i = 0; i < 10; i++) {
+            valStr = valStr.replace(arabicNumbers[i], i);
+        }
+        
+        // Convert comma to dot
+        valStr = valStr.replace(',', '.');
+        
+        // Allow only valid characters (numbers, dot, minus)
+        valStr = valStr.replace(/[^0-9.-]/g, '');
+
+        setTempQty(valStr);
+
+        const val = parseFloat(valStr);
+        if (!isNaN(val) && val > 0) {
+            onQuantityChange(item.id, val);
+        }
+    }
+
+    const handleQtyFocus = () => {
+        qtyFocusedRef.current = true;
     }
 
     const handleQtyBlur = () => {
-        const val = parseInt(tempQty, 10)
-        if (isNaN(val) || val <= 0) onRemove(item.id)
-        else onQuantityChange(item.id, val)
+        qtyFocusedRef.current = false;
+        const val = parseFloat(tempQty);
+        if (isNaN(val) || val <= 0) {
+            onRemove(item.id);
+        } else {
+            onQuantityChange(item.id, val);
+            setTempQty(val);
+        }
     }
 
     return (
         <tr className="hover:bg-[#FAF9F6] transition-colors group">
+            {/* Numbering */}
+            <td className="px-1 py-3 text-center text-xs font-bold text-[#9A978F]">
+                {index + 1}
+            </td>
+            
             {/* Name */}
             <td className="px-2 py-3 max-w-[140px]">
                 <p className="text-sm font-bold text-[#1A2D23] truncate leading-tight" title={item.name}>{item.name}</p>
@@ -78,12 +113,14 @@ export default function CartItem({ item, onIncrement, onDecrement, onQuantityCha
                         <ChevronDown className="w-3 h-3 text-[#5C5950]" />
                     </button>
                     <input
-                        type="number"
+                        type="text"
+                        inputMode="decimal"
                         value={tempQty}
                         onChange={handleQtyChange}
+                        onFocus={handleQtyFocus}
                         onBlur={handleQtyBlur}
                         onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-                        className="w-8 text-center text-xs font-bold text-[#1A2D23] bg-transparent border-b border-transparent hover:border-[#E2E0DA] focus:border-[#2E5A44] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="w-10 text-center text-xs font-bold text-[#1A2D23] bg-transparent border-b border-transparent hover:border-[#E2E0DA] focus:border-[#2E5A44] focus:outline-none"
                     />
                     <button
                         onClick={() => onIncrement(item.id)}

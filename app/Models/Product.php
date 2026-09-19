@@ -21,6 +21,12 @@ class Product extends Model implements HasMedia
         'category_id',
     ];
 
+    protected $casts = [
+        'price'      => 'float',
+        'cost_price' => 'float',
+        'stock'      => 'float',
+    ];
+
     public function category(){
         return $this->belongsTo(Category::class);
     }

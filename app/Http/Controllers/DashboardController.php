@@ -54,11 +54,11 @@ class DashboardController extends Controller
 
         // ── Recent orders (last 8) ────────────────────────────────────────────
         $recentOrders = Order::with(['user.profile', 'products'])
-            ->latest()
+            ->orderByDesc('id')
             ->limit(8)
             ->get()
             ->map(fn($order) => [
-                'id'               => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                'id'               => (string) $order->id,
                 'raw_id'           => $order->id,
                 'customer'         => $order->user?->name ?? 'غير معروف',
                 'customer_address' => $order->user?->profile?->address ?? '',

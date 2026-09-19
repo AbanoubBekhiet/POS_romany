@@ -6,7 +6,7 @@ import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
 import ExportModal from './components/ExportModal'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput } from 'lucide-react'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff } from 'lucide-react'
 
 export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], unitsList = [], filters = {} }) {
     const { flash } = usePage().props
@@ -26,6 +26,16 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
 
     const [search, setSearch] = useState(filters?.search || '')
     const [selectedCategory, setSelectedCategory] = useState(filters?.category_id || 'all')
+    
+    const [showCostPrice, setShowCostPrice] = useState(() => {
+        return localStorage.getItem('show_cost_price_products') === 'true'
+    })
+
+    const toggleCostPrice = () => {
+        const nextVal = !showCostPrice
+        setShowCostPrice(nextVal)
+        localStorage.setItem('show_cost_price_products', String(nextVal))
+    }
     
     const [isAddOpen, setIsAddOpen] = useState(false)
     const [editingProduct, setEditingProduct] = useState(null)
@@ -274,13 +284,20 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                 
                 {/* Row 2: Search and Actions */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex-1">
+                    <div className="flex-1 flex items-center gap-2">
                         <SearchInput
                             placeholder="البحث عن المنتجات..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="sm:w-72"
                         />
+                        <button
+                            onClick={toggleCostPrice}
+                            className="p-2.5 rounded-xl border border-[#EAE8E2] text-[#7C7870] hover:bg-[#FAF9F6] transition-colors bg-white flex items-center justify-center shadow-sm"
+                            title={showCostPrice ? "إخفاء سعر التكلفة" : "إظهار سعر التكلفة"}
+                        >
+                            {showCostPrice ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -307,17 +324,19 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                     <table className="w-full text-right">
                         <thead>
                             <tr className="border-b border-[#EAE8E2]" style={{ backgroundColor: '#FAF9F6' }}>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 w-16">#</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">المنتج</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden sm:table-cell">القسم</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">سعر البيع</th>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">سعر التكلفة</th>
+                                {showCostPrice && <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">سعر التكلفة</th>}
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden md:table-cell">المخزون</th>
                                 <th className="text-left text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">الخيارات</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {loadedProducts.map((product) => (
+                            {loadedProducts.map((product, index) => (
                                 <tr key={product.id} className="border-b border-[#FAF9F6] hover:bg-[#FAF9F6]/50 transition-colors">
+                                    <td className="px-6 py-4 text-sm font-semibold text-[#7C7870]">{index + 1}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
                                             {product.image_url ? (
@@ -336,12 +355,14 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     </td>
                                     <td className="px-6 py-4 text-sm text-[#7C7870] hidden sm:table-cell">{product.category_name}</td>
                                     <td className="px-6 py-4 text-sm font-bold text-[#1A2D23]">{product.price.toFixed(2)}</td>
-                                    <td className="px-6 py-4 hidden lg:table-cell">
-                                        {product.cost_price > 0
-                                            ? <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>{product.cost_price.toFixed(2)} ج.م</span>
-                                            : <span className="text-xs text-[#B8B5AE]">—</span>
-                                        }
-                                    </td>
+                                    {showCostPrice && (
+                                        <td className="px-6 py-4 hidden lg:table-cell">
+                                            {product.cost_price > 0
+                                                ? <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>{product.cost_price.toFixed(2)} ج.م</span>
+                                                : <span className="text-xs text-[#B8B5AE]">—</span>
+                                            }
+                                        </td>
+                                    )}
                                     <td className="px-6 py-4 text-sm text-[#7C7870] hidden md:table-cell">
                                         {product.stock === 0 ? (
                                             <span className="text-[#C0392B] font-semibold">نفذت الكمية</span>
@@ -479,7 +500,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
                                     <label className="block text-sm font-semibold mb-1.5" style={{ color: '#5C5950' }}>الكمية المتوفرة</label>
-                                    <input type="number" placeholder="0" value={data.stock}
+                                    <input type="number" step="any" placeholder="0" value={data.stock}
                                         onChange={(e) => setData('stock', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required />
@@ -632,7 +653,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
                                     <label className="block text-sm font-semibold mb-1.5" style={{ color: '#5C5950' }}>الكمية المتوفرة</label>
-                                    <input type="number" placeholder="0" value={data.stock}
+                                    <input type="number" step="any" placeholder="0" value={data.stock}
                                         onChange={(e) => setData('stock', e.target.value)}
                                         className="w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none text-right font-medium"
                                         style={{ backgroundColor: '#F4F3EF', border: '1px solid #E2E0DA', color: '#1A2D23' }} required />

@@ -16,10 +16,10 @@ export default function ReturnModal({ order, onClose }) {
     }
 
     const selectedItems = Object.entries(quantities)
-        .filter(([, qty]) => parseInt(qty) > 0)
+        .filter(([, qty]) => parseFloat(qty) > 0)
         .map(([productId, qty]) => ({
             product_id: parseInt(productId),
-            quantity: parseInt(qty),
+            quantity: parseFloat(qty),
         }))
 
     const totalRefund = selectedItems.reduce((sum, item) => {
@@ -88,6 +88,7 @@ export default function ReturnModal({ order, onClose }) {
                                             value={quantities[product.id] || ''}
                                             onChange={e => setQty(product.id, e.target.value)}
                                             placeholder="0"
+                                            step="any"
                                             className="w-24 text-center px-2 py-1.5 rounded-lg text-base font-bold focus:outline-none"
                                             style={{ backgroundColor: '#F4F3EF', border: '1.5px solid #E2E0DA', color: '#1A2D23' }}
                                         />

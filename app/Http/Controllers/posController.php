@@ -47,7 +47,7 @@ class posController extends Controller
                 'name'                     => $product->name,
                 'price'                    => floatval($product->price),
                 'cost_price'               => floatval($product->cost_price),
-                'stock'                    => intval($product->stock),
+                'stock'                    => floatval($product->stock),
                 'unit'                     => $product->unit,
                 'number_of_items_in_unit'  => intval($product->number_of_items_in_unit),
                 'category_name'            => optional($product->category)->name ?? 'بدون قسم',
@@ -79,10 +79,10 @@ class posController extends Controller
             'customer_id' => 'required|exists:users,id',
             'items'       => 'required|array|min:1',
             'items.*.id'  => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|numeric',
             'items.*.price' => 'required|numeric|min:0',
             'total'       => 'required|numeric|min:0',
-            'items_count' => 'required|integer|min:1',
+            'items_count' => 'required|numeric|min:0',
         ]);
 
         DB::beginTransaction();
@@ -127,10 +127,10 @@ class posController extends Controller
             'customer_id'            => 'nullable|exists:users,id',
             'items'                  => 'nullable|array',
             'items.*.id'             => 'nullable|exists:products,id',
-            'items.*.quantity'       => 'nullable|integer|min:1',
+            'items.*.quantity'       => 'nullable|numeric',
             'items.*.price'          => 'nullable|numeric|min:0',
             'total'                  => 'nullable|numeric|min:0',
-            'items_count'            => 'nullable|integer|min:1',
+            'items_count'            => 'nullable|numeric|min:0',
         ]);
 
         DB::beginTransaction();
@@ -170,10 +170,10 @@ class posController extends Controller
                     'name'        => $item->product->name,
                     'price'       => floatval($item->price),
                     'cost_price'  => floatval($item->product->cost_price),
-                    'quantity'    => intval($item->quantity),
+                    'quantity'    => floatval($item->quantity),
                     'unit'        => $item->product->unit,
                     'image'       => $item->product->image,
-                    'stock'       => $item->product->stock,
+                    'stock'       => floatval($item->product->stock),
                 ];
             }
 
@@ -219,14 +219,16 @@ class posController extends Controller
             'customer_id' => 'required|exists:users,id',
             'items'       => 'required|array|min:1',
             'items.*.id'  => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|numeric',
             'items.*.price' => 'required|numeric|min:0',
             'total_price' => 'required|numeric|min:0',
             'payment_type' => 'required|in:كاش,آجل',
             'paid_amount' => 'nullable|numeric|min:0',
+            'created_at' => 'nullable|date',
         ]);
 
         $paidAmount = floatval($request->paid_amount ?? 0);
+        $createdAt = $request->created_at ? \Carbon\Carbon::parse($request->created_at) : now();
 
         DB::beginTransaction();
         try {
@@ -263,6 +265,8 @@ class posController extends Controller
                 'paid_amount'      => $request->payment_type === 'آجل' ? $paidAmount : $netToPay,
                 'previous_balance' => $previousBalance,
                 'credit_used'      => $creditUsed,
+                'created_at'       => $createdAt,
+                'updated_at'       => $createdAt,
             ]);
 
             // Save order items & deduct stock
@@ -278,8 +282,8 @@ class posController extends Controller
                     'quantity'    => $item['quantity'],
                     'price'       => $item['price'],
                     'total_price' => $item['price'] * $item['quantity'],
-                    'created_at'  => now(),
-                    'updated_at'  => now(),
+                    'created_at'  => $createdAt,
+                    'updated_at'  => $createdAt,
                 ]);
 
                 // Deduct stock
@@ -300,7 +304,7 @@ class posController extends Controller
             // Update order profit
             $order->update(['profit' => $totalProfit - floatval($order->discount ?? 0)]);
 
-            $orderLabel = '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
+            $orderLabel = (string) $order->id;
 
             // Record transaction(s)
             if ($request->payment_type === 'كاش') {
@@ -310,6 +314,8 @@ class posController extends Controller
                         'order_id'    => $order->id,
                         'amount'      => $creditUsed, // Positive debit because we are using/reducing their credit (which was negative)
                         'description' => 'استهلاك رصيد دائن سابق - طلب ' . $orderLabel,
+                        'created_at'  => $createdAt,
+                        'updated_at'  => $createdAt,
                     ]);
                 }
             } else {
@@ -319,6 +325,8 @@ class posController extends Controller
                     'order_id'    => $order->id,
                     'amount'      => $totalPrice,
                     'description' => 'فاتورة آجل - طلب ' . $orderLabel,
+                    'created_at'  => $createdAt,
+                    'updated_at'  => $createdAt,
                 ]);
 
                 if ($paidAmount > 0) {
@@ -327,6 +335,8 @@ class posController extends Controller
                         'order_id'    => $order->id,
                         'amount'      => -$paidAmount,
                         'description' => 'دفعة جزئية عند الشراء - طلب ' . $orderLabel,
+                        'created_at'  => $createdAt,
+                        'updated_at'  => $createdAt,
                     ]);
                 }
             }
@@ -339,7 +349,7 @@ class posController extends Controller
                 'customer_name'     => $customer->name,
                 'customer_address'  => $customer->profile?->address ?? '',
                 'customer_phone'    => $customer->profile?->phone_number ?? '',
-                'date'              => now()->locale('ar')->translatedFormat('j F Y g:i a'),
+                'date'              => $createdAt->locale('ar')->translatedFormat('j F Y g:i a'),
                 'items'             => $receiptItems,
                 'total_price'       => $totalPrice,
                 'discount'          => floatval($order->discount ?? 0),
@@ -364,23 +374,35 @@ class posController extends Controller
     }
     public function printReceipt(Request $request)
     {
-        $html = $request->input('html');
-        if ($html && class_exists(\Native\Desktop\Facades\System::class)) {
-            try {
-                $printers = \Native\Desktop\Facades\System::printers();
-                if (empty($printers)) {
-                    return response()->json(['success' => false, 'message' => 'لا توجد أي طابعة معرفة على الجهاز']);
-                }
-                
-                \Native\Desktop\Facades\System::print($html, null, [
-                    'silent' => true,
-                    'pageSize' => \App\Models\Setting::get('receipt_size', 'A4')
-                ]);
-                return response()->json(['success' => true]);
-            } catch (\Exception $e) {
-                return response()->json(['success' => false, 'message' => 'حدث خطأ أثناء الطباعة المباشرة']);
+        $request->validate([
+            'html' => 'required|string',
+        ]);
+
+        try {
+            \Illuminate\Support\Facades\Log::info("Print HTML starts with: " . substr($request->html, 0, 1000));
+            if (strpos($request->html, 'data:image') !== false) {
+                \Illuminate\Support\Facades\Log::info("Print HTML CONTAINS data:image (base64)");
+            } else {
+                \Illuminate\Support\Facades\Log::info("Print HTML DOES NOT contain base64 image");
             }
+            $system = app(\Native\Desktop\System::class);
+            $system->print(rawurlencode($request->html), null, [
+                'silent' => true,
+                'printBackground' => true,
+                'pageSize' => 'A5',
+                'margins' => [
+                    'marginType' => 'custom',
+                    'top' => 0.47,
+                    'bottom' => 0.47,
+                    'left' => 0.47,
+                    'right' => 0.47,
+                ],
+            ]);
+
+            return response()->json(['success' => true]);
+        } catch (\Exception $e) {
+            Log::error('Print failed: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
-        return response()->json(['success' => false, 'message' => 'نظام سطح المكتب غير متوفر']);
     }
 }

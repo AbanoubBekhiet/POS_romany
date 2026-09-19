@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import CartItem from './CartItem'
-import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, Eye, EyeOff, CreditCard, Banknote } from 'lucide-react'
+import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -19,28 +19,13 @@ export default function Cart({
 }) {
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
     
-    const benefits = items.reduce((sum, item) => {
-        const cost = parseFloat(item.cost_price || 0)
-        const price = parseFloat(item.price || 0)
-        return sum + (price - cost) * item.quantity
-    }, 0)
-
-    const [showBenefits, setShowBenefits] = useState(() => {
-        return localStorage.getItem('show_benefits_pos') === 'true'
-    })
-
-    const toggleBenefits = () => {
-        const nextVal = !showBenefits
-        setShowBenefits(nextVal)
-        localStorage.setItem('show_benefits_pos', String(nextVal))
-    }
-
     const [customerSearch, setCustomerSearch]     = useState('')
     const [showDropdown, setShowDropdown]         = useState(false)
     const [saveError, setSaveError]               = useState(false)
     const [errorMessage, setErrorMessage]         = useState('')
     const [paymentType, setPaymentType]           = useState('كاش')
     const [paidAmount, setPaidAmount]             = useState('')
+    const [orderDate, setOrderDate]               = useState('')
 
     const dropdownRef = useRef(null)
 
@@ -93,7 +78,7 @@ export default function Cart({
             return
         }
         const paid = paymentType === 'كاش' ? total : parseFloat(paidAmount || '0')
-        onCompleteOrder?.(selectedCustomer, paymentType, paid)
+        onCompleteOrder?.(selectedCustomer, paymentType, paid, orderDate || null)
     }
 
     return (
@@ -164,15 +149,6 @@ export default function Cart({
 
                 {/* Action icons */}
                 <div className="flex items-center gap-0.5 flex-shrink-0 mr-auto">
-                    {items.length > 0 && (
-                        <button
-                            onClick={toggleBenefits}
-                            className="p-1.5 rounded-lg hover:bg-[#EEF4F1] text-[#2E5A44] transition-colors"
-                            title={showBenefits ? "إخفاء الأرباح" : "إظهار الأرباح"}
-                        >
-                            {showBenefits ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                    )}
                     {items.length > 0 && (
                         <button
                             onClick={onClear}
@@ -304,6 +280,7 @@ export default function Cart({
                         <table className="w-full text-sm text-right">
                             <thead className="text-xs text-[#5C5950] bg-[#FAF9F6] border-b border-[#EAE8E2]">
                                 <tr>
+                                    <th className="px-1 py-2 font-semibold text-center w-6">#</th>
                                     <th className="px-2 py-2 font-semibold text-right">اسم الصنف</th>
                                     <th className="px-2 py-2 font-semibold text-center">الوحدة</th>
                                     <th className="px-2 py-2 font-semibold text-right">السعر</th>
@@ -313,9 +290,10 @@ export default function Cart({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#F0EEE8]">
-                                {items.map((item) => (
+                                {items.map((item, index) => (
                                     <CartItem
                                         key={item.id}
+                                        index={index}
                                         item={item}
                                         onIncrement={onIncrement}
                                         onDecrement={onDecrement}
@@ -345,15 +323,18 @@ export default function Cart({
                         </div>
                     </div>
 
-                    {/* Benefits row */}
-                    {showBenefits && (
-                        <div className="flex items-center justify-between flex-row-reverse text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-[#EEF4F1] text-[#2E5A44] border border-[#ADCBBB]">
-                            <span>أرباح الطلب</span>
-                            <span className="font-bold">{benefits.toFixed(2)} ج.م</span>
-                        </div>
-                    )}
-
                     <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2 mb-1">
+                            <Calendar className="w-4 h-4 text-[#9A978F] flex-shrink-0" title="تاريخ الطلب (اختياري)" />
+                            <input 
+                                type="datetime-local" 
+                                value={orderDate}
+                                onChange={e => setOrderDate(e.target.value)}
+                                title="اختر تاريخ الفاتورة إذا كان قديماً"
+                                className="w-full text-xs py-1.5 px-2 border border-[#E2E0DA] rounded text-right bg-white focus:outline-none focus:border-[#2E5A44] text-[#111]"
+                            />
+                        </div>
+
                         {/* Complete Order Button */}
                         <button
                             onClick={handleCompleteOrder}

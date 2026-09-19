@@ -149,7 +149,7 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
     }
 
     const total = items.reduce((sum, it) => {
-        return sum + (parseInt(it.quantity) || 0) * (parseFloat(it.price) || 0)
+        return sum + (parseFloat(it.quantity) || 0) * (parseFloat(it.price) || 0)
     }, 0)
 
     const handleSubmit = (e) => {
@@ -192,7 +192,7 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
                                 {/* Quantity */}
                                 <div className="col-span-3">
                                     <label className={LABEL_CLS} style={LABEL_STYLE}>الكمية</label>
-                                    <input type="number" min="1" value={item.quantity} onChange={e => updateItem(idx, 'quantity', e.target.value)} className={INPUT_CLS} style={INPUT_STYLE} required />
+                                    <input type="number" step="any" min="0.01" value={item.quantity} onChange={e => updateItem(idx, 'quantity', e.target.value)} className={INPUT_CLS} style={INPUT_STYLE} required />
                                 </div>
                                 {/* Price */}
                                 <div className="col-span-3">
@@ -210,7 +210,7 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
                                 {/* Subtotal */}
                                 {item.product_id && item.quantity && item.price && (
                                     <div className="col-span-12 text-left text-xs text-[#2E5A44] font-bold">
-                                        الإجمالي: {(parseFloat(item.price) * parseInt(item.quantity)).toFixed(2)} ج
+                                        الإجمالي: {(parseFloat(item.price) * parseFloat(item.quantity)).toFixed(2)} ج
                                     </div>
                                 )}
                             </div>

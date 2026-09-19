@@ -18,7 +18,7 @@ class OrdersController extends Controller
         $search = $request->input('search');
 
         $query = Order::with(['user.profile', 'products', 'returns'])
-            ->latest();
+            ->orderByDesc('id');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -112,7 +112,7 @@ class OrdersController extends Controller
         $request->validate([
             'items'          => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|integer|min:1',
+            'items.*.quantity'   => 'required|numeric',
             'reason'         => 'nullable|string|max:500',
         ]);
 
@@ -274,7 +274,7 @@ class OrdersController extends Controller
     private function formatOrder(Order $order, bool $withProducts = false): array
     {
         $base = [
-            'id'               => '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+            'id'               => (string) $order->id,
             'raw_id'           => $order->id,
             'customer'         => $order->user?->name ?? 'غير معروف',
             'customer_address' => $order->user?->profile?->address ?? '',

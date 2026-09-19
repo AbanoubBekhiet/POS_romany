@@ -7,6 +7,7 @@ import PendingCartsPanel from './components/PendingCartsPanel'
 import CategoryFilter from '../products/components/CategoryFilter'
 import { Minimize2, ArrowLeft, RefreshCw, ShoppingBag, Printer, X, Check, AlertCircle } from 'lucide-react'
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
+import { printA5 } from '../../shared/utils/printA5'
 
 export default function POSIndex({ products: paginationData, categories, customers, pendingCarts }) {
     const { flash, appSettings } = usePage().props
@@ -147,7 +148,7 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     const decrement = (id) => setCart(prev => {
         const item = prev.find(i => i.id === id)
-        if (item && item.quantity === 1) {
+        if (item && item.quantity <= 1) {
             return prev.filter(i => i.id !== id)
         }
         return prev.map(i => i.id === id ? { ...i, quantity: i.quantity - 1 } : i)
@@ -247,7 +248,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     }
 
     // ── Complete order (creates order, reduces stock) ─────────────────
-    const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0) => {
+    const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0, orderDate = null) => {
         if (cart.length === 0 || isSaving) return
 
         const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
@@ -263,6 +264,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             total_price: parseFloat(total.toFixed(2)),
             payment_type: paymentType,
             paid_amount: paymentType === 'آجل' ? paidAmount : 0,
+            created_at: orderDate,
         }, {
             preserveState: true,
             preserveScroll: true,
@@ -272,36 +274,37 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0)
 
-    // ── Direct print: opens a pre-styled window with correct @page size ──
-    const handleDirectPrint = (receiptData, settings = {}) => {
-        const html = buildPrintHTML(receiptData, settings)
-        fetch('/print-receipt', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
-            },
-            body: JSON.stringify({ html })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (!data.success) {
-                alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
-                const w = window.open('', '_blank', 'width=800,height=700');
-                w.document.write(html);
-                w.document.close();
-                w.focus();
-                setTimeout(() => { w.print(); w.close(); }, 400);
-            }
-        })
-        .catch(() => {
-            alert('حدث خطأ في الاتصال بالخدمة.');
-        });
+    // ── Direct print: uses NativePHP System::print for A5 page size ──
+    const handleDirectPrint = () => {
+        if (!receipt) return;
+        // Build order-like object from receipt for buildPrintHTML
+        const orderLike = {
+            id: receipt.order_number,
+            order_number: receipt.order_number,
+            date: receipt.date,
+            customer: receipt.customer_name,
+            customer_name: receipt.customer_name,
+            customer_address: receipt.customer_address,
+            customer_phone: receipt.customer_phone,
+            products: receipt.items,
+            items: receipt.items,
+            total: receipt.total_price,
+            total_price: receipt.total_price,
+            discount: receipt.discount,
+            net_total: receipt.net_total,
+            payment_type: receipt.payment_type,
+            paid_amount: receipt.paid_amount,
+            previous_balance: receipt.previous_balance,
+            credit_used: receipt.credit_used,
+        };
+        const html = buildPrintHTML(orderLike, appSettings || {});
+        printA5(html);
     }
 
     return (
         <div className="h-screen flex flex-col overflow-hidden text-right" style={{ backgroundColor: '#FAF9F6' }} dir="rtl">
             <style dangerouslySetInnerHTML={{__html: `
+                @page { size: 148mm 210mm; margin: 12mm; }
                 @media print {
                     body * {
                         visibility: hidden;
@@ -413,7 +416,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                             </div>
                         ) : (
                             <>
-                                <div className="grid grid-cols-3 gap-1.5">
+                                <div className="flex flex-col gap-1.5">
                                     {displayedProducts.map((product) => (
                                         <POSProductCard
                                             key={product.id}
@@ -493,6 +496,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     </h2>
                                     <p className="text-xs text-[#555]">فاتورة بيع</p>
                                     <div className="text-xs space-y-1 mt-2 text-[#333]">
+                                        <div><strong>رقم الطلب:</strong> {receipt.order_number || receipt.id}</div>
                                         <div><strong>التاريخ:</strong> {receipt.date}</div>
                                         <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                             <strong>العميل:</strong>
@@ -538,6 +542,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                             <table className="w-full text-sm border-collapse mb-4">
                                 <thead>
                                     <tr className="bg-[#f5f5f5] border-b-2 border-[#ccc]">
+                                        <th className="py-2 px-1 text-center font-bold text-[#333]">رقم المنتج</th>
                                         <th className="py-2 px-1 text-right font-bold text-[#333]">المنتج</th>
                                         <th className="py-2 px-1 text-center font-bold text-[#333]">الكمية</th>
                                         <th className="py-2 px-1 text-center font-bold text-[#333]">السعر</th>
@@ -547,8 +552,9 @@ export default function POSIndex({ products: paginationData, categories, custome
                                 <tbody>
                                     {receipt.items.map((item, idx) => (
                                         <tr key={idx} className="border-b border-[#eee]">
-                                            <td className="py-2 px-1 text-right text-[#111]">{idx + 1} - {item.name}</td>
-                                            <td className="py-2 px-1 text-center text-[#111]">
+                                            <td className="py-2 px-1 text-center font-bold text-[15px] text-[#111]">{idx + 1}</td>
+                                            <td className="py-2 px-1 text-right font-bold text-[15px] text-[#111]">{item.name}</td>
+                                            <td className="py-2 px-1 text-center font-bold text-[15px] text-[#111]">
                                                 {item.quantity}{item.unit ? ' ' + item.unit : ''}
                                                 {parseInt(item.number_of_items_in_unit || 0) > 1 && (
                                                     <div className="text-[10px] text-[#777]">
@@ -556,10 +562,10 @@ export default function POSIndex({ products: paginationData, categories, custome
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="py-2 px-1 text-center text-[#111]">
+                                            <td className="py-2 px-2 text-center font-bold text-[15px] text-[#111] border border-[#111]">
                                                 {parseFloat(item.price).toFixed(2)}
                                             </td>
-                                            <td className="py-2 px-1 text-center text-[#111] font-semibold">
+                                            <td className="py-2 px-2 text-center font-bold text-[15px] text-[#111] border border-[#111]">
                                                 {parseFloat(item.total_price).toFixed(2)}
                                             </td>
                                         </tr>
@@ -671,7 +677,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                         {/* Actions (No print) */}
                         <div className="no-print px-6 py-4 bg-[#FAF9F6] border-t border-[#EAE8E2] flex gap-3">
                             <button
-                                onClick={() => handleDirectPrint(receipt, appSettings)}
+                                onClick={() => handleDirectPrint()}
                                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-[#2E5A44] hover:bg-[#234533] text-white transition-all shadow-md active:scale-95"
                             >
                                 <Printer className="w-4 h-4" />

@@ -1,5 +1,6 @@
 import { X, Printer, Package, RotateCcw, Tag } from 'lucide-react'
 import { usePage } from '@inertiajs/react'
+import { printA5 } from '../../../shared/utils/printA5'
 
 // Helper: safely parse a number from a possibly formatted string like "3,025.00 ج.م"
 function safeParseNumber(val) {
@@ -12,30 +13,44 @@ function safeParseNumber(val) {
 
 export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn }) {
     const { appSettings } = usePage().props
+    
+    // Calculate active products and updated totals based on returns
+    const allProducts = order.products || order.items || [];
+    let calculatedTotal = 0;
+    let totalUnits = 0;
+    const activeProducts = [];
+
+    allProducts.forEach(p => {
+        const qty = parseFloat(p.quantity || 0);
+        const returnedQty = parseFloat(p.returned_qty || 0);
+        const netQty = qty - returnedQty;
+        
+        if (netQty > 0) {
+            const price = parseFloat(p.price || 0);
+            const netTotalPrice = netQty * price;
+            calculatedTotal += netTotalPrice;
+            totalUnits += netQty;
+            activeProducts.push({
+                ...p,
+                netQty: netQty,
+                netTotalPrice: netTotalPrice
+            });
+        }
+    });
+
+    const displayTotal = calculatedTotal;
+    const displayDiscount = safeParseNumber(order.discount || 0);
+    const displayNetTotal = Math.max(0, displayTotal - displayDiscount);
+
+    // Calculate the amount refunded (due to returns and/or later discounts)
+    // using the original gross total (before any discounts or returns)
+    const originalGrossTotal = safeParseNumber(order.total || order.total_price || 0);
+    const lostValue = Math.max(0, originalGrossTotal - displayNetTotal);
+    const displayPaidAmount = safeParseNumber(order.paid_amount || 0) - lostValue;
+
     const handlePrint = () => {
         const printContent = buildPrintHTML(order, appSettings)
-        fetch('/print-receipt', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.head.querySelector('meta[name="csrf-token"]')?.content || ''
-            },
-            body: JSON.stringify({ html: printContent })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (!data.success) {
-                alert(data.message + ' - سيتم فتح نافذة الطباعة العادية كبديل.');
-                const w = window.open('', '_blank', 'width=800,height=700');
-                w.document.write(printContent);
-                w.document.close();
-                w.focus();
-                setTimeout(() => { w.print(); w.close(); }, 400);
-            }
-        })
-        .catch(() => {
-            alert('حدث خطأ في الاتصال بالخدمة.');
-        });
+        printA5(printContent)
     }
 
     return (
@@ -66,7 +81,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             </h2>
                             <p className="text-xs text-[#555]">فاتورة بيع</p>
                             <div className="text-xs space-y-1 mt-2 text-[#333]">
-                                <div><strong>رقم الطلب:</strong> {order.id || order.order_number}</div>
+                                <div><strong>الطلب:</strong> {order.id || order.order_number}</div>
                                 <div><strong>التاريخ:</strong> {order.date}</div>
                                 <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                     <strong>العميل:</strong>
@@ -119,21 +134,16 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             </tr>
                         </thead>
                         <tbody>
-                            {(order.products || []).map((p, idx) => (
+                            {activeProducts.map((p, idx) => (
                                 <tr key={idx} className="border-b border-[#eee]">
                                     <td className="py-2 px-1 text-right text-[#111]">
                                         {idx + 1} - {p.name}
-                                        {p.returned_qty > 0 && (
-                                            <span className="text-amber-600 mr-2 text-xs">
-                                                (مرتجع: {p.returned_qty})
-                                            </span>
-                                        )}
                                     </td>
                                     <td className="py-2 px-1 text-center text-[#111]">
-                                        {p.quantity}{p.unit ? ' ' + p.unit : ''}
+                                        {p.netQty}{p.unit ? ' ' + p.unit : ''}
                                         {parseInt(p.number_of_items_in_unit || 0) > 1 && (
                                             <div className="text-[10px] text-[#777]">
-                                                ({parseInt(p.number_of_items_in_unit) * p.quantity} قطعة)
+                                                ({parseInt(p.number_of_items_in_unit) * p.netQty} قطعة)
                                             </div>
                                         )}
                                     </td>
@@ -141,7 +151,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                                         {parseFloat(p.price || 0).toFixed(2)}
                                     </td>
                                     <td className="py-2 px-1 text-center text-[#111] font-semibold">
-                                        {parseFloat(p.total_price || 0).toFixed(2)}
+                                        {p.netTotalPrice.toFixed(2)}
                                     </td>
                                 </tr>
                             ))}
@@ -150,7 +160,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                     {/* Total Units Count */}
                     <div className="py-2 border-t border-dashed border-[#ccc] text-xs text-[#333] text-right mb-2">
-                        إجمالي الوحدات: <strong>{(order.products || []).reduce((sum, item) => sum + parseFloat(item.quantity || 0), 0)}</strong>
+                        إجمالي الوحدات: <strong>{totalUnits}</strong>
                     </div>
 
                     {/* Payment Type */}
@@ -192,17 +202,17 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                     <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
                         <div className="flex justify-between font-bold text-base sm:text-lg">
                             <span className="text-[#333] font-bold">الإجمالي</span>
-                            <span className="font-extrabold text-[#111] text-lg sm:text-xl">{safeParseNumber(order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                            <span className="font-extrabold text-[#111] text-lg sm:text-xl">{displayTotal.toFixed(2)} ج.م</span>
                         </div>
-                        {safeParseNumber(order.discount || 0) > 0 && (
+                        {displayDiscount > 0 && (
                             <div className="flex justify-between text-orange-600 font-semibold">
                                 <span>الخصم</span>
-                                <span>- {safeParseNumber(order.discount).toFixed(2)} ج.م</span>
+                                <span>- {displayDiscount.toFixed(2)} ج.م</span>
                             </div>
                         )}
                         <div className="flex justify-between border-t border-[#ccc] pt-2 font-black text-xl sm:text-2xl">
                             <span className="text-[#1A2D23] font-black">صافي الطلب</span>
-                            <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{safeParseNumber(order.net_total || order.total_price || order.total || 0).toFixed(2)} ج.م</span>
+                            <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{displayNetTotal.toFixed(2)} ج.م</span>
                         </div>
 
                         {/* Customer balance details */}
@@ -235,15 +245,15 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                         <div className="flex justify-between text-sm pt-1 border-t border-[#eee]">
                             <span className="text-[#555]">المبلغ المدفوع</span>
-                            <span className="font-bold text-[#2E5A44]">{safeParseNumber(order.paid_amount || 0).toFixed(2)} ج.م</span>
+                            <span className="font-bold text-[#2E5A44]">{displayPaidAmount.toFixed(2)} ج.م</span>
                         </div>
 
                         {/* Final Balance */}
                         <div className="flex justify-between border-t border-dashed border-[#ccc] pt-2 font-bold text-sm">
                             <span className="text-[#555]">رصيد الحساب بعد الطلب</span>
                             {(() => {
-                                const netVal = safeParseNumber(order.net_total || order.total_price || order.total || 0);
-                                const finalBalance = safeParseNumber(order.previous_balance || 0) + netVal - safeParseNumber(order.paid_amount || 0);
+                                const netVal = displayNetTotal;
+                                const finalBalance = safeParseNumber(order.previous_balance || 0) + netVal - displayPaidAmount;
                                 if (finalBalance > 0) {
                                     return (
                                         <span className="font-bold text-[#C0392B]">
@@ -296,11 +306,11 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
 export function buildPrintHTML(order, appSettings = {}) {
     const {
-        receipt_name     = '',
-        receipt_logo_url = null,
-        receipt_size     = 'A4',
-        phone1           = '',
-        phone2           = '',
+        receipt_name        = '',
+        receipt_logo_url    = null,
+        receipt_logo_base64 = null,
+        phone1              = '',
+        phone2              = '',
     } = appSettings || {};
 
     const id = order.id || order.order_number || '';
@@ -308,38 +318,72 @@ export function buildPrintHTML(order, appSettings = {}) {
     const customer = order.customer || order.customer_name || 'عميل نقدي';
     const address = order.customer_address || '';
     const customerPhone = order.customer_phone || order.customer_phone_number || order.phone || '';
-    const products = order.products || order.items || [];
-    const total = safeParseNumber(order.total || order.total_price || 0);
+    const allProducts = order.products || order.items || [];
+    
+    let calculatedTotal = 0;
+    let totalUnits = 0;
+    const activeProducts = [];
+
+    allProducts.forEach(p => {
+        const qty = parseFloat(p.quantity || 0);
+        const returnedQty = parseFloat(p.returned_qty || 0);
+        const netQty = qty - returnedQty;
+        
+        if (netQty > 0) {
+            const price = parseFloat(p.price || 0);
+            const netTotalPrice = netQty * price;
+            calculatedTotal += netTotalPrice;
+            totalUnits += netQty;
+            activeProducts.push({
+                ...p,
+                netQty: netQty,
+                netTotalPrice: netTotalPrice
+            });
+        }
+    });
+
+    const total = calculatedTotal;
     const discount = safeParseNumber(order.discount || 0);
-    const net_total = safeParseNumber(order.net_total || order.total_price || 0);
+    const net_total = Math.max(0, total - discount);
+    
+    // Adjust the paid amount by subtracting the total value of returned products and discounts
+    const originalGrossTotalForPrint = safeParseNumber(order.total || order.total_price || 0);
+    const printLostValue = Math.max(0, originalGrossTotalForPrint - net_total);
+
     const paymentType = order.payment_type || '';
-    const paidAmount = safeParseNumber(order.paid_amount || 0);
+    const paidAmount = safeParseNumber(order.paid_amount || 0) - printLostValue;
     const previousBalance = parseFloat(order.previous_balance || 0);
     const creditUsed = parseFloat(order.credit_used || 0);
     const finalBalance = previousBalance + net_total - paidAmount;
 
-    const logoHtml = receipt_logo_url
-        ? `<img src="${receipt_logo_url}" alt="logo" />`
-        : '';
+    // Use an absolute URL for the logo instead of base64 to avoid PayloadTooLargeError in NativePHP
+    const baseUrl = window.location.origin;
+    let printLogoUrl = receipt_logo_url;
+    if (printLogoUrl && !printLogoUrl.startsWith('http')) {
+        printLogoUrl = baseUrl + (printLogoUrl.startsWith('/') ? '' : '/') + printLogoUrl;
+    }
+    const fallbackChar = (receipt_name || 'م').charAt(0).toUpperCase();
+    const logoHtml = printLogoUrl
+        ? `<img src="${printLogoUrl}" alt="logo" />`
+        : `<div style="width: 75px; height: 75px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 32px; background-color: #2E5A44; margin-bottom: 4px; border: 1px solid #111; -webkit-print-color-adjust: exact; print-color-adjust: exact;">${fallbackChar}</div>`;
 
-    const rows = products.map((p, idx) => {
-        const qty = parseFloat(p.quantity || 0);
+    const rows = activeProducts.map((p, idx) => {
+        const qty = p.netQty;
         const price = parseFloat(p.price || 0);
-        const totalPrice = parseFloat(p.total_price || (qty * price));
+        const totalPrice = p.netTotalPrice;
         const unitLabel = p.unit ? ` ${p.unit}` : '';
         const pieces = parseInt(p.number_of_items_in_unit || 0);
         const piecesLabel = pieces > 1 ? `<br><small style="color:#777;font-size:11px">(${pieces * qty} قطعة)</small>` : '';
         return `
         <tr>
-            <td style="text-align:right">${idx + 1} - ${p.name}</td>
+            <td>${idx + 1}</td>
+            <td style="text-align:right">${p.name}</td>
             <td>${qty}${unitLabel}${piecesLabel}</td>
             <td>${price.toFixed(2)}</td>
             <td>${totalPrice.toFixed(2)}</td>
         </tr>`;
     }).join('');
-
-    const totalUnits = products.reduce((sum, p) => sum + parseFloat(p.quantity || 0), 0);
-    const pageSize = receipt_size === 'A5' ? 'A5' : 'A4';
+    const pageSize = '148mm 210mm';
 
     let balanceHtml = '';
     if (previousBalance !== 0 || creditUsed > 0) {
@@ -396,8 +440,8 @@ export function buildPrintHTML(order, appSettings = {}) {
             border-bottom: 2px solid #222;
         }
         .print-header img {
-            max-height: 55px;
-            max-width: 110px;
+            max-height: 80px;
+            max-width: 150px;
             object-fit: contain;
             margin-bottom: 4px;
         }
@@ -430,11 +474,11 @@ export function buildPrintHTML(order, appSettings = {}) {
             line-height: 1.4;
             text-align: left;
         }
-        table { width:100%; border-collapse:collapse; margin-top: 6px; margin-bottom:10px }
-        th { background:#f5f5f5; padding:5px 4px; text-align:center; font-size:11px; border-bottom:2px solid #ccc; font-weight:bold; }
-        th:first-child { text-align:right }
-        td { padding:4px 4px; border-bottom:1px solid #eee; text-align:center; font-size:11px; }
-        td:first-child { text-align:right }
+        table { width:100%; border-collapse:collapse; margin-top: 6px; margin-bottom:10px; border: 1px solid #111; }
+        th { background:#f5f5f5; padding:5px 4px; text-align:center; font-size:11px; border:1px solid #111; font-weight:bold; }
+        th:nth-child(2) { text-align:right }
+        td { padding:5px 4px; border:1px solid #111; text-align:center; font-size:13px; font-weight:bold; }
+        td:nth-child(2) { text-align:right; font-size:14px; }
         .unit-count { font-size:11px; color:#333; padding:5px 0; text-align:right; margin-bottom:6px; }
         .totals { border-top:1.5px solid #111; padding-top:6px }
         .totals div { display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px }
@@ -447,6 +491,7 @@ export function buildPrintHTML(order, appSettings = {}) {
             <h1>${receipt_name || 'فاتورة طلب'}</h1>
             <p class="sub-type">فاتورة بيع</p>
             <div class="meta-info">
+                <div><strong>الطلب:</strong> ${id}</div>
                 <div><strong>التاريخ:</strong> ${date}</div>
                  <div style="font-size:15px; font-weight:bold; margin-top:2px; margin-bottom:2px;">
                     <strong>العميل:</strong> <span style="font-size:16px; font-weight:bold;">${customer}</span>
@@ -471,6 +516,7 @@ export function buildPrintHTML(order, appSettings = {}) {
     <table>
         <thead>
             <tr>
+                <th>رقم المنتج</th>
                 <th style="text-align:right">المنتج</th>
                 <th>الكمية</th>
                 <th>السعر</th>
