@@ -6,7 +6,7 @@ import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
 import ExportModal from './components/ExportModal'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff } from 'lucide-react'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff, AlertTriangle } from 'lucide-react'
 
 export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], unitsList = [], filters = {} }) {
     const { flash } = usePage().props
@@ -124,7 +124,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
         }
     }, [nextPage, isLoadingMore, search, selectedCategory])
 
-    const { data, setData, post, processing, reset, clearErrors, errors } = useForm({
+    const { data, setData, post, processing, reset, clearErrors, errors, setError } = useForm({
         name: '',
         price: '',
         cost_price: '',
@@ -188,6 +188,10 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
 
     const handleAddSubmit = (e) => {
         e.preventDefault()
+        if (parseFloat(data.price) < parseFloat(data.cost_price)) {
+            setError('price', 'سعر البيع لا يمكن أن يكون أقل من سعر التكلفة!')
+            return
+        }
         post('/products', {
             onSuccess: () => {
                 setIsAddOpen(false)
@@ -199,6 +203,10 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
 
     const handleEditSubmit = (e) => {
         e.preventDefault()
+        if (parseFloat(data.price) < parseFloat(data.cost_price)) {
+            setError('price', 'سعر البيع لا يمكن أن يكون أقل من سعر التكلفة!')
+            return
+        }
         post(`/products/${editingProduct.id}`, {
             onSuccess: () => {
                 setEditingProduct(null)
@@ -496,6 +504,12 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     {errors.cost_price && <p className="text-xs text-[#C0392B] mt-1">{errors.cost_price}</p>}
                                 </div>
                             </div>
+                            {parseFloat(data.price) < parseFloat(data.cost_price) && (
+                                <div className="bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] p-3 rounded-xl text-xs font-bold flex items-center gap-2 mt-4">
+                                    <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                                    <span>تنبيه: سعر البيع أقل من سعر التكلفة!</span>
+                                </div>
+                            )}
                             {/* Stock / Unit / Items row */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
@@ -649,6 +663,12 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                     {errors.cost_price && <p className="text-xs text-[#C0392B] mt-1">{errors.cost_price}</p>}
                                 </div>
                             </div>
+                            {parseFloat(data.price) < parseFloat(data.cost_price) && (
+                                <div className="bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] p-3 rounded-xl text-xs font-bold flex items-center gap-2 mt-4">
+                                    <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                                    <span>تنبيه: سعر البيع أقل من سعر التكلفة!</span>
+                                </div>
+                            )}
                             {/* Stock / Unit / Items row */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>

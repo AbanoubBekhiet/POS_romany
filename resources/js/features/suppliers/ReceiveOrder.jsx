@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { router, usePage } from '@inertiajs/react'
-import { ArrowRight, Plus, Trash2, Search, X, ShoppingCart, User, Phone, MapPin, Package, CheckCircle, AlertCircle } from 'lucide-react'
+import { ArrowRight, Plus, Trash2, Search, X, ShoppingCart, User, Phone, MapPin, Package, CheckCircle, AlertCircle, ChevronUp, ChevronDown } from 'lucide-react'
 import AppLayout from '../../shared/layouts/AppLayout'
 
 // ── Searchable Product Select ──────────────────────────────────────────────
@@ -100,12 +100,29 @@ function ProductSearchSelect({ products, value, onChange }) {
     )
 }
 
-export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], products = [] }) {
+export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], products = [], edit_order = null }) {
     const { flash } = usePage().props
-    const [supplierId, setSupplierId] = useState(selectedSupplier?.id || '')
-    const [items, setItems] = useState([{ product_id: '', quantity: 1, price: '' }])
-    const [notes, setNotes] = useState('')
-    const [paymentType, setPaymentType] = useState('cash')
+    const [supplierId, setSupplierId] = useState(edit_order ? edit_order.supplier_id : (selectedSupplier?.id || ''))
+    
+    // Initialize items from edit_order if present, otherwise default to one empty row
+    const initialItems = edit_order?.items?.length > 0 
+        ? edit_order.items.map(item => ({
+            product_id: item.product_id,
+            quantity: item.quantity,
+            price: item.price
+        }))
+        : [{ product_id: '', quantity: 1, price: '' }]
+        
+    const [items, setItems] = useState(initialItems)
+    const [notes, setNotes] = useState(edit_order?.notes || '')
+    const [paymentType, setPaymentType] = useState(edit_order?.payment_type || 'cash')
+    
+    // Convert backend datetime to YYYY-MM-DDTHH:mm format for datetime-local input
+    const initialDate = edit_order?.created_at 
+        ? new Date(edit_order.created_at).toISOString().slice(0, 16)
+        : ''
+    const [createdAt, setCreatedAt] = useState(initialDate)
+    
     const [submitting, setSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
     const [successMessage, setSuccessMessage] = useState('')
@@ -151,6 +168,7 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
         setItems([{ product_id: '', quantity: 1, price: '' }])
         setNotes('')
         setPaymentType('cash')
+        setCreatedAt('')
         setErrorMessage('')
     }
 
@@ -171,21 +189,33 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
         }
 
         setSubmitting(true)
-        router.post(`/suppliers/${supplierId}/received-orders`, {
+        
+        const payload = {
+            supplier_id: supplierId,
             items: validItems,
             notes,
-            payment_type: paymentType
-        }, {
+            payment_type: paymentType,
+            created_at: createdAt || null
+        }
+        
+        const options = {
             onSuccess: () => {
                 resetForm()
             },
             onError: (errs) => {
                 setSubmitting(false)
-                setErrorMessage(errs.error || 'حدث خطأ أثناء حفظ الطلب الوارد.')
+                setErrorMessage(errs.error || 'حدث خطأ أثناء حفظ الطلب.')
             },
             onFinish: () => setSubmitting(false)
-        })
+        }
+
+        if (edit_order) {
+            router.put(`/suppliers/received-orders/${edit_order.id}`, payload, options)
+        } else {
+            router.post(`/suppliers/${supplierId}/received-orders`, payload, options)
+        }
     }
+
 
     return (
         <AppLayout title="تسجيل طلب وارد من مورد" subtitle="إدخال واستلام البضاعة وتحديث المخزون وحساب المورد">
@@ -321,18 +351,35 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                                         {/* Quantity */}
                                         <div className="col-span-6 md:col-span-3">
                                             <label className="block md:hidden text-xs font-bold text-[#5C5950] mb-1">الكمية *</label>
-                                            <div className="relative">
+                                            <div className="relative flex items-center">
                                                 <input
                                                     type="number"
                                                     step="any"
                                                     min="0.01"
                                                     value={item.quantity}
                                                     onChange={e => updateItem(idx, 'quantity', e.target.value)}
-                                                    className="w-full h-11 px-3 rounded-xl border border-[#D6D4CE] bg-white text-sm font-bold text-[#1A2D23] focus:outline-none focus:border-[#2E5A44]"
+                                                    onWheel={e => e.target.blur()}
+                                                    className="w-full h-11 px-3 pl-8 rounded-xl border border-[#D6D4CE] bg-white text-sm font-bold text-[#1A2D23] focus:outline-none focus:border-[#2E5A44] text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                                     required
                                                 />
+                                                <div className="absolute left-2 flex flex-col gap-0.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateItem(idx, 'quantity', (parseFloat(item.quantity || 0) + 1).toString())}
+                                                        className="bg-[#EEF4F1] hover:bg-[#D5E6DC] rounded-t flex items-center justify-center h-4 w-5 transition-colors"
+                                                    >
+                                                        <ChevronUp className="w-3 h-3 text-[#2E5A44]" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateItem(idx, 'quantity', Math.max(0.01, (parseFloat(item.quantity || 0) - 1)).toString())}
+                                                        className="bg-[#EEF4F1] hover:bg-[#D5E6DC] rounded-b flex items-center justify-center h-4 w-5 transition-colors"
+                                                    >
+                                                        <ChevronDown className="w-3 h-3 text-[#2E5A44]" />
+                                                    </button>
+                                                </div>
                                                 {selectedProd?.unit && (
-                                                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#2E5A44] bg-[#EEF4F1] px-1.5 py-0.5 rounded">
+                                                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#2E5A44] bg-[#EEF4F1] px-1.5 py-0.5 rounded">
                                                         {selectedProd.unit}
                                                     </span>
                                                 )}
@@ -424,6 +471,16 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                             </div>
 
                             <div>
+                                <label className="block text-xs font-bold text-[#5C5950] mb-1.5">تاريخ الطلب / الفاتورة (اختياري)</label>
+                                <input
+                                    type="datetime-local"
+                                    value={createdAt}
+                                    onChange={e => setCreatedAt(e.target.value)}
+                                    className="w-full h-11 px-3 mb-4 rounded-xl border border-[#D6D4CE] bg-white text-sm font-semibold text-[#1A2D23] focus:outline-none focus:border-[#2E5A44]"
+                                />
+                            </div>
+
+                            <div>
                                 <label className="block text-xs font-bold text-[#5C5950] mb-1.5">ملاحظات على الطلب الوارد (اختياري)</label>
                                 <textarea
                                     value={notes}
@@ -463,11 +520,22 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-[#2E5A44] hover:bg-[#234533] transition-all shadow-md active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2"
+                                className="w-full flex justify-center items-center gap-2 py-4 rounded-xl text-white font-bold text-sm bg-[#2E5A44] hover:bg-[#1A2D23] transition-all disabled:opacity-50"
                             >
-                                <CheckCircle className="w-4 h-4" />
-                                {submitting ? 'جارٍ تسجيل الطلب...' : 'حفظ وتسجيل الطلب الوارد'}
+                                <CheckCircle className="w-5 h-5" />
+                                {edit_order ? 'تحديث الطلب الوارد' : 'تأكيد وحفظ الطلب الوارد'}
                             </button>
+                            
+                            {edit_order && (
+                                <button
+                                    type="button"
+                                    onClick={() => router.post('/suppliers/received-orders/cancel-edit', {}, { onSuccess: () => resetForm() })}
+                                    disabled={submitting}
+                                    className="w-full flex justify-center items-center gap-2 py-3 mt-3 rounded-xl font-bold text-sm border border-[#D6D4CE] text-[#5C5950] bg-white hover:bg-[#EAE8E2] transition-all disabled:opacity-50"
+                                >
+                                    إلغاء التعديل
+                                </button>
+                            )}
                         </div>
 
                     </div>

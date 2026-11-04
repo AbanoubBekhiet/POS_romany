@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
+import { router } from '@inertiajs/react'
 import CartItem from './CartItem'
-import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar } from 'lucide-react'
+import ConfirmDialog from '../../../shared/components/ConfirmDialog'
+import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -12,10 +14,13 @@ export default function Cart({
     onClear,
     onSaveCart,
     onCompleteOrder,
+    onPrintDraft,
+    isPrinting,
     customers,
     selectedCustomer,
     setSelectedCustomer,
-    isSaving = false
+    isSaving = false,
+    edit_order = null
 }) {
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
     
@@ -26,6 +31,7 @@ export default function Cart({
     const [paymentType, setPaymentType]           = useState('كاش')
     const [paidAmount, setPaidAmount]             = useState('')
     const [orderDate, setOrderDate]               = useState('')
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
     const dropdownRef = useRef(null)
 
@@ -90,7 +96,9 @@ export default function Cart({
                 {/* Title + counts */}
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                     <ShoppingBag className="w-4 h-4 text-[#2E5A44]" />
-                    <h2 className="text-sm font-bold text-[#1A2D23] whitespace-nowrap">الطلب الحالي</h2>
+                    <h2 className="text-sm font-bold text-[#1A2D23] whitespace-nowrap">
+                        {edit_order ? `تعديل الطلب #${edit_order.id}` : 'الطلب الحالي'}
+                    </h2>
                     {items.length > 0 && (
                         <div className="flex items-center gap-1">
                             <span className="px-1.5 py-0.5 rounded-full bg-[#D5E6DC] text-[#2E5A44] text-[10px] font-bold">
@@ -274,6 +282,28 @@ export default function Cart({
                         </div>
                         <p className="text-sm font-bold text-[#5C5950]">السلة فارغة حالياً</p>
                         <p className="text-xs text-[#9A978F] mt-1">اضغط على أي منتج لإضافته</p>
+                        
+                        {edit_order && (
+                            <div className="mt-8 p-4 bg-[#FDEEEC] border border-[#F5C2C0] rounded-xl max-w-xs">
+                                <p className="text-xs font-bold text-[#C0392B] mb-2">هل ترغب في إلغاء هذا الطلب بالكامل؟</p>
+                                <p className="text-[10px] text-[#922B21] mb-3">لقد قمت بإزالة جميع المنتجات من الطلب. إذا كنت ترغب في حذفه نهائياً، اضغط على الزر أدناه.</p>
+                                <div className="flex flex-col gap-2">
+                                    <button
+                                        onClick={() => setShowDeleteConfirm(true)}
+                                        className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#C0392B] text-white text-xs font-bold hover:bg-[#A93226]"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        حذف الطلب نهائياً
+                                    </button>
+                                    <button
+                                        onClick={() => router.post('/pos/cancel-edit', {}, { onSuccess: () => onClear() })}
+                                        className="w-full py-2 rounded-lg bg-white border border-[#D6D4CE] text-[#5C5950] text-xs font-bold hover:bg-[#EAE8E2]"
+                                    >
+                                        إلغاء التعديل
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div className="overflow-x-auto w-full">
@@ -336,31 +366,72 @@ export default function Cart({
                         </div>
 
                         {/* Complete Order Button */}
-                        <button
-                            onClick={handleCompleteOrder}
-                            disabled={isSaving}
-                            className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all duration-150 active:scale-95 text-white disabled:opacity-60 ${
-                                paymentType === 'آجل'
-                                    ? 'bg-[#C0392B] hover:bg-[#A93226]'
-                                    : 'bg-[#2E5A44] hover:bg-[#234533]'
-                            }`}
-                        >
-                            <CheckCircle className="w-4 h-4" />
-                            {isSaving ? 'جاري التسجيل...' : paymentType === 'آجل' ? 'إتمام الطلب (آجل)' : 'إتمام الطلب (كاش)'}
-                        </button>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={handleCompleteOrder}
+                                disabled={isSaving}
+                                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all duration-150 active:scale-95 text-white disabled:opacity-60 ${
+                                    paymentType === 'آجل'
+                                        ? 'bg-[#C0392B] hover:bg-[#A93226]'
+                                        : 'bg-[#2E5A44] hover:bg-[#234533]'
+                                }`}
+                            >
+                                <CheckCircle className="w-4 h-4" />
+                                {isSaving ? 'جاري التسجيل...' : (edit_order ? 'تحديث الطلب' : (paymentType === 'آجل' ? 'إتمام الطلب (آجل)' : 'إتمام الطلب (كاش)'))}
+                            </button>
+                            
+                            <button
+                                onClick={onPrintDraft}
+                                disabled={isSaving || isPrinting}
+                                className="px-4 flex items-center justify-center rounded-xl bg-[#EAE8E2] hover:bg-[#D6D4CE] text-[#5C5950] transition-all duration-150 active:scale-95 disabled:opacity-60"
+                                title="طباعة مسودة بدون تسجيل الطلب"
+                            >
+                                {isPrinting ? (
+                                    <RefreshCw className="w-5 h-5 animate-spin" />
+                                ) : (
+                                    <Printer className="w-5 h-5" />
+                                )}
+                            </button>
+                        </div>
 
                         {/* Save Pending Cart Button */}
-                        <button
-                            onClick={handleSaveCart}
-                            disabled={isSaving}
-                            className="w-full flex items-center justify-center gap-2 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 active:scale-95 bg-[#FAF9F6] border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] disabled:opacity-60"
-                        >
-                            <Pause className={`w-3 h-3 ${isSaving ? 'animate-spin' : ''}`} />
-                            حفظ كسلة معلقة
-                        </button>
+                        {!edit_order && (
+                            <button
+                                onClick={handleSaveCart}
+                                disabled={isSaving}
+                                className="w-full flex items-center justify-center gap-2 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 active:scale-95 bg-[#FAF9F6] border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] disabled:opacity-60"
+                            >
+                                <Pause className={`w-3 h-3 ${isSaving ? 'animate-spin' : ''}`} />
+                                حفظ كسلة معلقة
+                            </button>
+                        )}
+
+                        {/* Cancel Edit Button */}
+                        {edit_order && (
+                            <button
+                                onClick={() => router.post('/pos/cancel-edit', {}, { onSuccess: () => onClear() })}
+                                disabled={isSaving}
+                                className="w-full flex items-center justify-center gap-2 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 active:scale-95 bg-[#FDEEEC] border border-[#F5C2C0] text-[#C0392B] hover:bg-[#FADBD8] disabled:opacity-60"
+                            >
+                                <X className="w-3 h-3" />
+                                إلغاء التعديل
+                            </button>
+                        )}
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={showDeleteConfirm}
+                title="حذف الطلب"
+                message="هل أنت متأكد من حذف هذا الطلب نهائياً؟ لا يمكن التراجع عن هذا الإجراء."
+                confirmLabel="حذف"
+                onConfirm={() => {
+                    setShowDeleteConfirm(false)
+                    router.delete(`/orders/${edit_order.id}`)
+                }}
+                onCancel={() => setShowDeleteConfirm(false)}
+            />
         </div>
     )
 }

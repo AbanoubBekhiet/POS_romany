@@ -4,7 +4,7 @@ import AppLayout from '../../shared/layouts/AppLayout'
 import {
     ArrowRight, Package, DollarSign, BarChart3,
     ShoppingCart, Phone, MapPin, User,
-    ChevronDown, ChevronUp, Tag, CalendarDays, AlertCircle
+    ChevronDown, ChevronUp, Tag, CalendarDays, AlertCircle, Edit
 } from 'lucide-react'
 
 // ── Section Title ─────────────────────────────────────────────────────────
@@ -71,14 +71,24 @@ function ReceivedOrderCard({ order }) {
                     <p className="text-xs mb-2 text-center" style={{ color: '#9A978F' }}>ملاحظة: {order.notes}</p>
                 )}
 
-                <button
-                    onClick={() => setExpanded(!expanded)}
-                    className="w-full flex items-center justify-center gap-1 py-1.5 rounded-xl text-xs font-semibold transition-colors hover:bg-[#FAF9F6]"
-                    style={{ color: '#5C5950' }}
-                >
-                    {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    {expanded ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={() => setExpanded(!expanded)}
+                        className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-xl text-xs font-semibold transition-colors hover:bg-[#FAF9F6]"
+                        style={{ color: '#5C5950' }}
+                    >
+                        {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        {expanded ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}
+                    </button>
+                    <button
+                        onClick={() => router.get(`/suppliers/received-orders/${order.id}/edit`)}
+                        className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-xl text-xs font-semibold transition-colors hover:bg-blue-50"
+                        style={{ color: '#2563EB' }}
+                    >
+                        <Edit className="w-3.5 h-3.5" />
+                        تعديل الطلب
+                    </button>
+                </div>
             </div>
 
             {expanded && (

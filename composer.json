@@ -15,7 +15,8 @@
         "laravel/framework": "^13.8",
         "laravel/tinker": "^3.0",
         "maatwebsite/excel": "*",
-        "nativephp/desktop": "^2.2",
+        "nativephp/desktop": "^2.3",
+        "nativephp/php-bin": "^1.2",
         "nyholm/psr7": "^1.8",
         "railsware/mailtrap-php": "^3.12",
         "spatie/laravel-medialibrary": "^11.23",
@@ -62,7 +63,8 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
+            "@php artisan package:discover --ansi",
+            "@php artisan nativephp:patch-electron-builder"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force",

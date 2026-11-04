@@ -181,7 +181,7 @@ class CustomersController extends Controller
                 'return_status' => $order->return_status,
                 'payment_type'  => $order->payment_type ?? 'كاش',
                 'profit'        => floatval($order->profit ?? 0),
-                'date'          => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'date'          => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('Y-m-d g:i a') : '—',
                 'products'      => $order->products->map(function ($product) use ($returnedMap) {
                     $orderedQty  = $product->pivot->quantity;
                     $returnedQty = $returnedMap->get($product->id, 0);
@@ -515,7 +515,7 @@ class CustomersController extends Controller
                 'amount'      => round(floatval($t->amount), 2),
                 'description' => $t->description ?? '',
                 'order_id'    => $t->order_id,
-                'date'        => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'date'        => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('Y-m-d g:i a') : '—',
             ];
         });
 

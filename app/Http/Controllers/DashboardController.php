@@ -71,7 +71,7 @@ class DashboardController extends Controller
                 'payment_type'     => $order->payment_type ?? 'كاش',
                 'paid_amount'      => floatval($order->paid_amount ?? 0),
                 'profit'           => floatval($order->profit ?? 0),
-                'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('Y-m-d g:i a') : '—',
                 'previous_balance' => floatval($order->previous_balance ?? 0),
                 'credit_used'      => floatval($order->credit_used ?? 0),
             ]);

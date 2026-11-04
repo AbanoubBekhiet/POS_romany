@@ -242,6 +242,10 @@ class SuppliersController extends Controller
                 'cost_price' => floatval($p->cost_price ?? 0),
             ]);
 
+        $editOrder = session('received_edit_order_id')
+            ? \App\Models\ReceivedOrder::with('items.product')->find(session('received_edit_order_id'))
+            : null;
+
         return Inertia::render('suppliers/ReceiveOrder', [
             'selectedSupplier' => $supplier ? [
                 'id'           => $supplier->id,
@@ -251,8 +255,9 @@ class SuppliersController extends Controller
                 'address'      => $supplier->address ?? '—',
                 'balance'      => floatval($supplier->balance ?? 0),
             ] : null,
-            'suppliers' => $suppliers,
-            'products'  => $products,
+            'suppliers'  => $suppliers,
+            'products'   => $products,
+            'edit_order' => $editOrder,
         ]);
     }
 
@@ -338,6 +343,105 @@ class SuppliersController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->withErrors(['error' => 'حدث خطأ أثناء تسجيل الطلب: ' . $e->getMessage()]);
+        }
+    }
+
+    public function editReceivedOrder($id)
+    {
+        session(['received_edit_order_id' => $id]);
+        $order = ReceivedOrder::findOrFail($id);
+        return redirect()->route('suppliers.receive', ['supplier' => $order->supplier_id]);
+    }
+
+    public function cancelEditReceivedOrder()
+    {
+        session()->forget('received_edit_order_id');
+        return redirect()->route('suppliers.receive.empty');
+    }
+
+    public function updateReceivedOrder(Request $request, $id)
+    {
+        $request->validate([
+            'supplier_id'        => 'required|exists:suppliers,id',
+            'notes'              => 'nullable|string',
+            'payment_type'       => 'required|in:cash,credit',
+            'created_at'         => 'nullable|date',
+            'items'              => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity'   => 'required|numeric',
+            'items.*.price'      => 'required|numeric|min:0',
+        ]);
+
+        $oldOrder = ReceivedOrder::with('items')->findOrFail($id);
+        $createdAt = $request->created_at ? \Carbon\Carbon::parse($request->created_at) : $oldOrder->created_at;
+
+        DB::beginTransaction();
+        try {
+            // Restore old stock
+            foreach ($oldOrder->items as $item) {
+                Product::where('id', $item->product_id)->decrement('stock', $item->quantity);
+            }
+
+            // Remove old transaction
+            SupplierTransaction::where('received_order_id', $oldOrder->id)->delete();
+
+            // Calculate new totals
+            $totalPrice = 0;
+            foreach ($request->items as $item) {
+                $totalPrice += floatval($item['price']) * floatval($item['quantity']);
+            }
+
+            // Update order
+            $oldOrder->update([
+                'supplier_id'  => $request->supplier_id,
+                'total_price'  => $totalPrice,
+                'notes'        => $request->notes,
+                'payment_type' => $request->payment_type,
+                'updated_at'   => now(),
+                'created_at'   => $createdAt,
+            ]);
+
+            // Delete old items and insert new
+            $oldOrder->items()->delete();
+
+            foreach ($request->items as $item) {
+                $qty = floatval($item['quantity']);
+                $price = floatval($item['price']);
+                
+                ReceivedOrderItem::create([
+                    'received_order_id' => $oldOrder->id,
+                    'product_id'        => $item['product_id'],
+                    'quantity'          => $qty,
+                    'price'             => $price,
+                    'total_price'       => $price * $qty,
+                ]);
+
+                // Increment stock
+                Product::where('id', $item['product_id'])->increment('stock', $qty);
+                Product::where('id', $item['product_id'])->update(['cost_price' => $price]);
+            }
+
+            // Add new transaction if credit
+            if ($request->payment_type === 'credit') {
+                SupplierTransaction::create([
+                    'supplier_id'       => $request->supplier_id,
+                    'received_order_id' => $oldOrder->id,
+                    'type'              => 'credit',
+                    'amount'            => $totalPrice,
+                    'description'       => 'تعديل فاتورة استلام بضاعة',
+                    'created_at'        => $createdAt,
+                    'updated_at'        => $createdAt,
+                ]);
+            }
+
+            session()->forget('received_edit_order_id');
+            DB::commit();
+
+            return redirect()->route('suppliers.orders', ['supplier' => $request->supplier_id])->with('success', 'تم تعديل الطلب بنجاح.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to update received order {$id}: " . $e->getMessage());
+            return back()->withErrors(['error' => 'حدث خطأ أثناء تعديل الطلب.']);
         }
     }
 
@@ -443,7 +547,7 @@ class SuppliersController extends Controller
                 'amount'            => round(floatval($t->amount), 2),
                 'description'       => $t->description ?? '',
                 'received_order_id' => $t->received_order_id,
-                'date'              => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+                'date'              => $t->created_at ? $t->created_at->locale('ar')->translatedFormat('Y-m-d g:i a') : '—',
             ];
         });
 

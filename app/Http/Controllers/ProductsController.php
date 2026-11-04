@@ -80,6 +80,13 @@ class ProductsController extends Controller
             'description'            => 'nullable|string',
             'image'                  => 'nullable',
         ]);
+        
+        if ($request->cost_price > 0 && $request->price < $request->cost_price) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'price' => 'سعر البيع لا يمكن أن يكون أقل من سعر التكلفة!',
+            ]);
+        }
+        
         if($request->cost_price == 0){
             session()->flash('error', 'سعر التكلفة يجب أن يكون أكبر من 0!');
             return redirect()->back();
@@ -115,6 +122,12 @@ class ProductsController extends Controller
             'description'            => 'nullable|string',
             'image'                  => 'nullable',
         ]);
+
+        if ($request->cost_price > 0 && $request->price < $request->cost_price) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'price' => 'سعر البيع لا يمكن أن يكون أقل من سعر التكلفة!',
+            ]);
+        }
         
         $product = Product::findOrFail($id);
         $product->update([

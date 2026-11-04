@@ -199,6 +199,7 @@ export default function OrdersIndex({
                                         onDetails={() => openDetails(order)}
                                         onDiscount={() => setDiscountOrder(order)}
                                         onReturn={() => openReturn(order)}
+                                        onEdit={() => router.get(`/pos/edit-order/${order.raw_id || order.id}`)}
                                         onPrint={() => printOrder(order)}
                                         onDelete={() => handleDelete(order.raw_id)}
                                     />
@@ -216,6 +217,7 @@ export default function OrdersIndex({
                             onDetails={() => openDetails(order)}
                             onDiscount={() => setDiscountOrder(order)}
                             onReturn={() => openReturn(order)}
+                            onEdit={() => router.get(`/pos/edit-order/${order.raw_id || order.id}`)}
                             onPrint={() => printOrder(order)}
                             onDelete={() => handleDelete(order.raw_id)}
                         />

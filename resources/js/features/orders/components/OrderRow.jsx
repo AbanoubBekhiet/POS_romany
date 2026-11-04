@@ -1,6 +1,6 @@
-import { Trash2, Eye, Tag, RotateCcw, Printer } from 'lucide-react'
+import { Trash2, Eye, Tag, RotateCcw, Printer, Edit } from 'lucide-react'
 
-export default function OrderRow({ order, onDelete, onDetails, onDiscount, onReturn, onPrint }) {
+export default function OrderRow({ order, onDelete, onDetails, onDiscount, onReturn, onPrint, onEdit }) {
     const hasDiscount = order.discount > 0
     const returnBadge = order.return_status === 'full'
         ? { label: 'مُرجع كلياً', bg: '#FEF3C7', color: '#92400E' }
@@ -68,13 +68,15 @@ export default function OrderRow({ order, onDelete, onDetails, onDiscount, onRet
                             className="p-1.5 rounded-lg transition-colors hover:bg-[#EEF4F1]">
                             <Eye className="w-4 h-4" style={{ color: '#2E5A44' }} />
                         </button>
+                        {!order.return_status && (
+                            <button onClick={onEdit} title="تعديل الطلب"
+                                className="p-1.5 rounded-lg transition-colors hover:bg-[#EAF6EE]">
+                                <Edit className="w-4 h-4 text-[#2E5A44]" />
+                            </button>
+                        )}
                         <button onClick={onDiscount} title="تطبيق خصم"
                             className="p-1.5 rounded-lg transition-colors hover:bg-orange-50">
                             <Tag className="w-4 h-4 text-orange-400" />
-                        </button>
-                        <button onClick={onReturn} title="تسجيل مرتجع"
-                            className="p-1.5 rounded-lg transition-colors hover:bg-amber-50">
-                            <RotateCcw className="w-4 h-4 text-amber-500" />
                         </button>
                         <button onClick={onPrint} title="طباعة"
                             className="p-1.5 rounded-lg transition-colors hover:bg-[#EEF4F1]">
@@ -105,6 +107,9 @@ export default function OrderRow({ order, onDelete, onDetails, onDiscount, onRet
                     </div>
                     <div className="flex items-center gap-1">
                         <button onClick={onDetails} className="p-1.5 rounded-lg hover:bg-[#EEF4F1] transition-colors"><Eye className="w-4 h-4" style={{ color: '#2E5A44' }} /></button>
+                        {!order.return_status && (
+                            <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-[#EAF6EE] transition-colors"><Edit className="w-4 h-4 text-[#2E5A44]" /></button>
+                        )}
                         {onDelete && <button onClick={onDelete} className="p-1.5 rounded-lg hover:bg-[#FDEEEC] transition-colors"><Trash2 className="w-4 h-4 text-[#B8B5AE]" /></button>}
                     </div>
                 </div>

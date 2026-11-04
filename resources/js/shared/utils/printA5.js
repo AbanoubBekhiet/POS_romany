@@ -3,6 +3,9 @@
  * Falls back to window.open + window.print if the backend call fails.
  */
 export async function printA5(html) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 seconds timeout
+
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
         const res = await fetch('/print-receipt', {
@@ -12,14 +15,22 @@ export async function printA5(html) {
                 'X-CSRF-TOKEN': csrfToken,
             },
             body: JSON.stringify({ html }),
+            signal: controller.signal
         })
+        clearTimeout(timeoutId);
+        
         const data = await res.json()
         if (data.success) {
             // Backend handled the print dialog via Electron Native API
             return true
         }
-    } catch {
-        // Fall through to fallback
+    } catch (error) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+            console.error('Print request timed out after 15 seconds');
+            return false;
+        }
+        // Fall through to fallback for other errors
     }
     // Fallback: open HTML in a new window and print
     fallbackPrint(html)

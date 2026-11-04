@@ -1,5 +1,5 @@
-import { X, Printer, Package, RotateCcw, Tag } from 'lucide-react'
-import { usePage } from '@inertiajs/react'
+import { X, Printer, Package, RotateCcw, Tag, Edit } from 'lucide-react'
+import { usePage, router } from '@inertiajs/react'
 import { printA5 } from '../../../shared/utils/printA5'
 
 // Helper: safely parse a number from a possibly formatted string like "3,025.00 ج.م"
@@ -74,14 +74,17 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                 <div className="flex-1 overflow-y-auto p-8 text-[#111] space-y-4" style={{ fontFamily: "Arial, sans-serif" }}>
                     {/* Header Section */}
+                    <div className="text-center font-black text-lg mb-2 text-[#1A2D23] tracking-wide">
+                        محل الباشا
+                    </div>
                     <div className="flex justify-between items-start pb-4 mb-4 border-b-2 border-[#1A2D23] text-right">
                         <div className="space-y-1">
-                            <h2 className="text-xl font-bold text-[#1A2D23]">
+                            <h2 className="text-base font-bold text-[#1A2D23]">
                                 {appSettings?.receipt_name || 'فاتورة طلب'}
                             </h2>
                             <p className="text-xs text-[#555]">فاتورة بيع</p>
                             <div className="text-xs space-y-1 mt-2 text-[#333]">
-                                <div><strong>الطلب:</strong> {order.id || order.order_number}</div>
+                                <div><strong>رقم الفاتورة:</strong> {order.id || order.order_number}</div>
                                 <div><strong>التاريخ:</strong> {order.date}</div>
                                 <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                     <strong>العميل:</strong>
@@ -158,10 +161,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                         </tbody>
                     </table>
 
-                    {/* Total Units Count */}
-                    <div className="py-2 border-t border-dashed border-[#ccc] text-xs text-[#333] text-right mb-2">
-                        إجمالي الوحدات: <strong>{totalUnits}</strong>
-                    </div>
+
 
                     {/* Payment Type */}
                     {order.payment_type && (
@@ -200,75 +200,9 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                     {/* Summary / Totals */}
                     <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
-                        <div className="flex justify-between font-bold text-base sm:text-lg">
-                            <span className="text-[#333] font-bold">الإجمالي</span>
-                            <span className="font-extrabold text-[#111] text-lg sm:text-xl">{displayTotal.toFixed(2)} ج.م</span>
-                        </div>
-                        {displayDiscount > 0 && (
-                            <div className="flex justify-between text-orange-600 font-semibold">
-                                <span>الخصم</span>
-                                <span>- {displayDiscount.toFixed(2)} ج.م</span>
-                            </div>
-                        )}
-                        <div className="flex justify-between border-t border-[#ccc] pt-2 font-black text-xl sm:text-2xl">
-                            <span className="text-[#1A2D23] font-black">صافي الطلب</span>
+                        <div className="flex justify-between font-black text-xl sm:text-2xl">
+                            <span className="text-[#1A2D23] font-black">الإجمالي</span>
                             <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{displayNetTotal.toFixed(2)} ج.م</span>
-                        </div>
-
-                        {/* Customer balance details */}
-                        {(safeParseNumber(order.previous_balance || 0) !== 0 || safeParseNumber(order.credit_used || 0) > 0) && (
-                            <>
-                                <div className="flex justify-between text-sm pt-1 border-t border-dashed border-[#ccc]">
-                                    <span className="text-[#555]">رصيد الحساب السابق</span>
-                                    {safeParseNumber(order.previous_balance || 0) > 0 ? (
-                                        <span className="font-semibold text-[#C0392B]">
-                                            {safeParseNumber(order.previous_balance).toFixed(2)} ج.م (دين)
-                                        </span>
-                                    ) : safeParseNumber(order.previous_balance || 0) < 0 ? (
-                                        <span className="font-semibold text-[#2E5A44]">
-                                            {Math.abs(safeParseNumber(order.previous_balance)).toFixed(2)} - ج.م (دائن)
-                                        </span>
-                                    ) : (
-                                        <span className="font-semibold text-[#555]">0.00 ج.م</span>
-                                    )}
-                                </div>
-                                {safeParseNumber(order.credit_used || 0) > 0 && (
-                                    <div className="flex justify-between text-sm">
-                                        <span className="text-[#555]">رصيد دائن مستخدم للخصم</span>
-                                        <span className="font-bold text-[#2E5A44]">
-                                            {safeParseNumber(order.credit_used).toFixed(2)} - ج.م
-                                        </span>
-                                    </div>
-                                )}
-                            </>
-                        )}
-
-                        <div className="flex justify-between text-sm pt-1 border-t border-[#eee]">
-                            <span className="text-[#555]">المبلغ المدفوع</span>
-                            <span className="font-bold text-[#2E5A44]">{displayPaidAmount.toFixed(2)} ج.م</span>
-                        </div>
-
-                        {/* Final Balance */}
-                        <div className="flex justify-between border-t border-dashed border-[#ccc] pt-2 font-bold text-sm">
-                            <span className="text-[#555]">رصيد الحساب بعد الطلب</span>
-                            {(() => {
-                                const netVal = displayNetTotal;
-                                const finalBalance = safeParseNumber(order.previous_balance || 0) + netVal - displayPaidAmount;
-                                if (finalBalance > 0) {
-                                    return (
-                                        <span className="font-bold text-[#C0392B]">
-                                            {finalBalance.toFixed(2)} ج.م (دين متبقي)
-                                        </span>
-                                    );
-                                } else if (finalBalance < 0) {
-                                    return (
-                                        <span className="font-bold text-[#2E5A44]">
-                                            {Math.abs(finalBalance).toFixed(2)} - ج.م (رصيد دائن للعميل)
-                                        </span>
-                                    );
-                                }
-                                return <span className="font-bold text-[#555]">0.00 ج.م</span>;
-                            })()}
                         </div>
 
                         {order.profit !== undefined && (
@@ -282,15 +216,17 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
 
                 {/* Footer actions */}
                 <div className="flex gap-2 p-4 border-t border-[#EAE8E2] flex-shrink-0">
+                    {!order.return_status && (
+                        <button onClick={() => { router.get(`/pos/edit-order/${order.raw_id || order.id}`) }}
+                            className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-[#B7E1C5] hover:opacity-90 transition-colors"
+                            style={{ backgroundColor: '#EAF6EE', color: '#2E5A44' }}>
+                            <Edit className="w-3.5 h-3.5" /> تعديل
+                        </button>
+                    )}
                     <button onClick={() => { onClose(); onDiscount(order) }}
                         className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-[#EAE8E2] hover:bg-[#F4F3EF] transition-colors"
                         style={{ color: '#5C5950' }}>
                         <Tag className="w-3.5 h-3.5" /> خصم
-                    </button>
-                    <button onClick={() => { onClose(); onReturn(order) }}
-                        className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border hover:opacity-90 transition-colors"
-                        style={{ backgroundColor: '#FEF3C7', borderColor: '#FCD34D', color: '#92400E' }}>
-                        <RotateCcw className="w-3.5 h-3.5" /> مرتجع
                     </button>
                     <button onClick={handlePrint}
                         className="flex-1 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:opacity-90"
@@ -449,7 +385,7 @@ export function buildPrintHTML(order, appSettings = {}) {
             text-align: right;
         }
         .header-right h1 {
-            font-size: 17px;
+            font-size: 14px;
             font-weight: bold;
             color: #1A2D23;
             margin-bottom: 3px;
@@ -486,12 +422,13 @@ export function buildPrintHTML(order, appSettings = {}) {
         .footer { display:none; }
     </style>
     </head><body>
+    <div style="text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 4px; padding-top: 2px; letter-spacing: 0.5px;">محل الباشا</div>
     <div class="print-header">
         <div class="header-right">
             <h1>${receipt_name || 'فاتورة طلب'}</h1>
             <p class="sub-type">فاتورة بيع</p>
             <div class="meta-info">
-                <div><strong>الطلب:</strong> ${id}</div>
+                <div><strong>رقم الفاتورة:</strong> ${id}</div>
                 <div><strong>التاريخ:</strong> ${date}</div>
                  <div style="font-size:15px; font-weight:bold; margin-top:2px; margin-bottom:2px;">
                     <strong>العميل:</strong> <span style="font-size:16px; font-weight:bold;">${customer}</span>
@@ -525,14 +462,8 @@ export function buildPrintHTML(order, appSettings = {}) {
         </thead>
         <tbody>${rows}</tbody>
     </table>
-    <div class="unit-count">إجمالي الوحدات: <strong>${totalUnits}</strong></div>
     <div class="totals">
-        <div style="font-size:16px; font-weight:bold; display:flex; justify-content:space-between; margin-bottom:4px;"><span>الإجمالي</span><span style="font-size:17px; font-weight:bold;">${total.toFixed(2)} ج.م</span></div>
-        ${discount > 0 ? `<div><span>الخصم</span><span>- ${discount.toFixed(2)} ج.م</span></div>` : ''}
-        <div class="net" style="font-size:19px; font-weight:800;"><span>صافي قيمة الطلب</span><span style="font-size:20px; font-weight:black;">${net_total.toFixed(2)} ج.م</span></div>
-        ${balanceHtml}
-        <div style="margin-top:6px;font-size:13px;display:flex;justify-content:space-between"><span>المبلغ المدفوع</span><span style="font-weight:bold;color:#2E5A44">${paidAmount.toFixed(2)} ج.م</span></div>
-        ${finalBalanceHtml}
+        <div class="net" style="font-size:19px; font-weight:800; display:flex; justify-content:space-between;"><span>الإجمالي</span><span style="font-size:20px; font-weight:black;">${net_total.toFixed(2)} ج.م</span></div>
     </div>
     <div class="footer">شكراً لتعاملكم معنا</div>
     </body></html>`;

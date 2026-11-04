@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import axios from 'axios'
 import { router, usePage } from '@inertiajs/react'
 import { SearchInput } from '../../shared/components'
 import Cart from './components/Cart'
@@ -9,17 +10,19 @@ import { Minimize2, ArrowLeft, RefreshCw, ShoppingBag, Printer, X, Check, AlertC
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 import { printA5 } from '../../shared/utils/printA5'
 
-export default function POSIndex({ products: paginationData, categories, customers, pendingCarts }) {
+export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order }) {
     const { flash, appSettings } = usePage().props
 
     // ── Active cart state (starts empty) ──────────────────────────────
-    const [cart, setCart]                         = useState([])
-    const [selectedCustomer, setSelectedCustomer] = useState(null)
+    const [cart, setCart]                         = useState(activeCart || [])
+    const defaultCustomer = customers?.find(c => c.name === 'بيع يومي') || null
+    const [selectedCustomer, setSelectedCustomer] = useState(activeCustomer || defaultCustomer)
     const [showCart, setShowCart]                 = useState(false)
     const [isSaving, setIsSaving]                 = useState(false)
 
     // Receipt print preview state
     const [receipt, setReceipt]                   = useState(null)
+    const [isPrinting, setIsPrinting]             = useState(false)
 
     // Notification states
     const [notice, setNotice]                     = useState(null)
@@ -108,9 +111,17 @@ export default function POSIndex({ products: paginationData, categories, custome
         if (flash?.completed_order) {
             setReceipt(flash.completed_order)
             setCart([])
-            setSelectedCustomer(null)
+            setSelectedCustomer(defaultCustomer)
         }
-    }, [flash?.completed_order])
+    }, [flash?.completed_order, defaultCustomer])
+
+    // ── Sync cart to backend ───────────────────────────────────────────
+    useEffect(() => {
+        axios.post('/pos/sync-cart', {
+            items: cart,
+            customer_id: selectedCustomer?.id || null
+        }).catch(err => console.error('Failed to sync cart', err))
+    }, [cart, selectedCustomer])
 
     // ── Cart manipulation ──────────────────────────────────────────────
     const addToCart = (product) => {
@@ -173,7 +184,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     const changePrice = (id, newPrice) => setCart(prev => prev.map(i => i.id === id ? { ...i, price: newPrice } : i))
     const clearCart = ()   => {
         setCart([])
-        setSelectedCustomer(null)
+        setSelectedCustomer(defaultCustomer)
     }
 
     // ── Save current cart as pending (Inertia POST) ────────────────────
@@ -254,7 +265,8 @@ export default function POSIndex({ products: paginationData, categories, custome
         const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
 
         setIsSaving(true)
-        router.post('/pos/complete-order', {
+        const endpoint = edit_order ? `/pos/update-order/${edit_order.id}` : '/pos/complete-order';
+        router.post(endpoint, {
             customer_id: customer.id,
             items: cart.map(item => ({
                 id: item.id,
@@ -274,31 +286,70 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0)
 
+    // ── Draft print: prints cart without saving to database ──
+    const handlePrintDraft = async () => {
+        if (cart.length === 0 || isPrinting) return;
+        setIsPrinting(true);
+        
+        try {
+            const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+            const orderLike = {
+                id: 'مسودة',
+                order_number: 'مسودة',
+                date: new Date().toLocaleString('ar-EG'),
+                customer: selectedCustomer?.name || 'عميل نقدي',
+                customer_name: selectedCustomer?.name || 'عميل نقدي',
+                customer_address: selectedCustomer?.address || '—',
+                customer_phone: selectedCustomer?.phone || '—',
+                products: cart,
+                items: cart,
+                total: total,
+                total_price: total,
+                discount: 0,
+                net_total: total,
+                payment_type: 'مسودة',
+                paid_amount: 0,
+                previous_balance: selectedCustomer ? selectedCustomer.balance : 0,
+                credit_used: 0,
+            };
+            
+            const html = buildPrintHTML(orderLike, appSettings || {});
+            await printA5(html);
+        } finally {
+            setIsPrinting(false);
+        }
+    };
+
     // ── Direct print: uses NativePHP System::print for A5 page size ──
-    const handleDirectPrint = () => {
-        if (!receipt) return;
-        // Build order-like object from receipt for buildPrintHTML
-        const orderLike = {
-            id: receipt.order_number,
-            order_number: receipt.order_number,
-            date: receipt.date,
-            customer: receipt.customer_name,
-            customer_name: receipt.customer_name,
-            customer_address: receipt.customer_address,
-            customer_phone: receipt.customer_phone,
-            products: receipt.items,
-            items: receipt.items,
-            total: receipt.total_price,
-            total_price: receipt.total_price,
-            discount: receipt.discount,
-            net_total: receipt.net_total,
-            payment_type: receipt.payment_type,
-            paid_amount: receipt.paid_amount,
-            previous_balance: receipt.previous_balance,
-            credit_used: receipt.credit_used,
-        };
-        const html = buildPrintHTML(orderLike, appSettings || {});
-        printA5(html);
+    const handleDirectPrint = async () => {
+        if (!receipt || isPrinting) return;
+        setIsPrinting(true);
+        try {
+            // Build order-like object from receipt for buildPrintHTML
+            const orderLike = {
+                id: receipt.order_number,
+                order_number: receipt.order_number,
+                date: receipt.date,
+                customer: receipt.customer_name,
+                customer_name: receipt.customer_name,
+                customer_address: receipt.customer_address,
+                customer_phone: receipt.customer_phone,
+                products: receipt.items,
+                items: receipt.items,
+                total: receipt.total_price,
+                total_price: receipt.total_price,
+                discount: receipt.discount,
+                net_total: receipt.net_total,
+                payment_type: receipt.payment_type,
+                paid_amount: receipt.paid_amount,
+                previous_balance: receipt.previous_balance,
+                credit_used: receipt.credit_used,
+            };
+            const html = buildPrintHTML(orderLike, appSettings || {});
+            await printA5(html);
+        } finally {
+            setIsPrinting(false);
+        }
     }
 
     return (
@@ -460,10 +511,13 @@ export default function POSIndex({ products: paginationData, categories, custome
                             onClear={clearCart}
                             onSaveCart={handleSaveCart}
                             onCompleteOrder={handleCompleteOrder}
+                            onPrintDraft={handlePrintDraft}
+                            isPrinting={isPrinting}
                             customers={customers}
                             selectedCustomer={selectedCustomer}
                             setSelectedCustomer={setSelectedCustomer}
                             isSaving={isSaving}
+                            edit_order={edit_order}
                         />
                     </div>
                 </div>
@@ -496,7 +550,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                                     </h2>
                                     <p className="text-xs text-[#555]">فاتورة بيع</p>
                                     <div className="text-xs space-y-1 mt-2 text-[#333]">
-                                        <div><strong>رقم الطلب:</strong> {receipt.order_number || receipt.id}</div>
+                                        <div><strong>رقم الفاتورة:</strong> {receipt.order_number || receipt.id}</div>
                                         <div><strong>التاريخ:</strong> {receipt.date}</div>
                                         <div className="flex items-center gap-1 flex-wrap text-sm sm:text-base font-bold text-[#111]">
                                             <strong>العميل:</strong>
@@ -573,10 +627,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                                 </tbody>
                             </table>
 
-                            {/* Total Units Count */}
-                            <div className="py-2 border-t border-dashed border-[#ccc] text-xs text-[#333] text-right mb-2">
-                                إجمالي الوحدات: <strong>{receipt.items.reduce((sum, item) => sum + parseFloat(item.quantity || 0), 0)}</strong>
-                            </div>
+
 
                             {/* Payment Type */}
                             {receipt.payment_type && (
@@ -592,79 +643,9 @@ export default function POSIndex({ products: paginationData, categories, custome
 
                             {/* Summary / Totals */}
                             <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
-                                <div className="flex justify-between font-bold text-base sm:text-lg">
-                                    <span className="text-[#333] font-bold">الإجمالي</span>
-                                    <span className="font-extrabold text-[#111] text-lg sm:text-xl">{parseFloat(receipt.total_price || 0).toFixed(2)} ج.م</span>
-                                </div>
-                                {receipt.discount > 0 && (
-                                    <div className="flex justify-between text-orange-600 font-semibold">
-                                        <span>الخصم</span>
-                                        <span>- {parseFloat(receipt.discount).toFixed(2)} ج.م</span>
-                                    </div>
-                                )}
-                                <div className="flex justify-between border-t border-[#ccc] pt-2 font-black text-xl sm:text-2xl">
-                                    <span className="text-[#1A2D23] font-black">صافي الطلب</span>
+                                <div className="flex justify-between font-black text-xl sm:text-2xl">
+                                    <span className="text-[#1A2D23] font-black">الإجمالي</span>
                                     <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{parseFloat(receipt.net_total || receipt.total_price || 0).toFixed(2)} ج.م</span>
-                                </div>
-
-                                {/* Customer balance details */}
-                                {(parseFloat(receipt.previous_balance || 0) !== 0 || parseFloat(receipt.credit_used || 0) > 0) && (
-                                    <>
-                                        <div className="flex justify-between text-sm pt-1 border-t border-dashed border-[#ccc]">
-                                            <span className="text-[#555]">رصيد الحساب السابق</span>
-                                            {parseFloat(receipt.previous_balance || 0) > 0 ? (
-                                                <span className="font-semibold text-[#C0392B]">
-                                                    {parseFloat(receipt.previous_balance).toFixed(2)} ج.م (دين)
-                                                </span>
-                                            ) : parseFloat(receipt.previous_balance || 0) < 0 ? (
-                                                <span className="font-semibold text-[#2E5A44]">
-                                                    {Math.abs(parseFloat(receipt.previous_balance)).toFixed(2)} - ج.م (دائن)
-                                                </span>
-                                            ) : (
-                                                <span className="font-semibold text-[#555]">0.00 ج.م</span>
-                                            )}
-                                        </div>
-                                        {parseFloat(receipt.credit_used || 0) > 0 && (
-                                            <div className="flex justify-between text-sm">
-                                                <span className="text-[#555]">رصيد دائن مستخدم للخصم</span>
-                                                <span className="font-bold text-[#2E5A44]">
-                                                    {parseFloat(receipt.credit_used).toFixed(2)} - ج.م
-                                                </span>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-
-                                <div className="flex justify-between text-sm pt-1 border-t border-[#eee]">
-                                    <span className="text-[#555]">المبلغ المدفوع</span>
-                                    <span className="font-bold text-[#2E5A44]">{parseFloat(receipt.paid_amount || 0).toFixed(2)} ج.م</span>
-                                </div>
-
-                                {/* Final balance after this order */}
-                                <div className="flex justify-between text-sm border-t border-dashed border-[#ccc] pt-2 mt-1">
-                                    <span className="text-[#1A2D23] font-bold">رصيد الحساب بعد الطلب</span>
-                                    {(() => {
-                                        const prevBal = parseFloat(receipt.previous_balance || 0);
-                                        const netTotal = parseFloat(receipt.net_total || receipt.total_price || 0);
-                                        const paidAmt = parseFloat(receipt.paid_amount || 0);
-                                        const finalBal = prevBal + netTotal - paidAmt;
-
-                                        if (finalBal > 0) {
-                                            return (
-                                                <span className="font-bold text-[#C0392B] text-base">
-                                                    {finalBal.toFixed(2)} ج.م (دين متبقي)
-                                                </span>
-                                            );
-                                        } else if (finalBal < 0) {
-                                            return (
-                                                <span className="font-bold text-[#2E5A44] text-base">
-                                                    {Math.abs(finalBal).toFixed(2)} - ج.م (رصيد دائن)
-                                                </span>
-                                            );
-                                        } else {
-                                            return <span className="font-bold text-[#555]">0.00 ج.م</span>;
-                                        }
-                                    })()}
                                 </div>
                             </div>
 
@@ -678,14 +659,25 @@ export default function POSIndex({ products: paginationData, categories, custome
                         <div className="no-print px-6 py-4 bg-[#FAF9F6] border-t border-[#EAE8E2] flex gap-3">
                             <button
                                 onClick={() => handleDirectPrint()}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-[#2E5A44] hover:bg-[#234533] text-white transition-all shadow-md active:scale-95"
+                                disabled={isPrinting}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm bg-[#2E5A44] hover:bg-[#234533] text-white transition-all shadow-md active:scale-95 disabled:opacity-60"
                             >
-                                <Printer className="w-4 h-4" />
-                                طباعة الفاتورة
+                                {isPrinting ? (
+                                    <>
+                                        <RefreshCw className="w-4 h-4 animate-spin" />
+                                        جاري الطباعة...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Printer className="w-4 h-4" />
+                                        طباعة الفاتورة
+                                    </>
+                                )}
                             </button>
                             <button
                                 onClick={() => setReceipt(null)}
-                                className="flex-1 py-3 rounded-xl font-bold text-sm bg-white border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] transition-all active:scale-95"
+                                disabled={isPrinting}
+                                className="flex-1 py-3 rounded-xl font-bold text-sm bg-white border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] transition-all active:scale-95 disabled:opacity-60"
                             >
                                 إغلاق
                             </button>

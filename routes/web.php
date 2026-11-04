@@ -35,6 +35,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pos/update-cart-item', [posController::class, 'updateCartItem'])->name('pos.update-cart-item');
     Route::delete('/pos/delete-cart-item/{cartId}', [posController::class, 'deleteCartItem'])->name('pos.delete-cart-item');
     Route::post('/pos/clear-cart/{cartId}', [posController::class, 'clearCart'])->name('pos.clear-cart');
+    Route::post('/pos/sync-cart', [posController::class, 'syncCart'])->name('pos.sync-cart');
+    Route::get('/pos/edit-order/{id}', [posController::class, 'editOrder'])->name('pos.edit-order');
+    Route::post('/pos/update-order/{id}', [posController::class, 'updateOrder'])->name('pos.update-order');
+    Route::post('/pos/cancel-edit', [posController::class, 'cancelEdit'])->name('pos.cancel-edit');
 
     Route::post('/pos/pending-carts', [posController::class, 'saveCart'])->name('pos.save-cart');
     Route::delete('/pos/pending-carts/{id}', [posController::class, 'deletePendingCart'])->name('pos.delete-pending-cart');
@@ -92,6 +96,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/suppliers/{supplier}/receive', [SuppliersController::class, 'receivePage'])->name('suppliers.receive');
     Route::get('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'receivedOrders'])->name('suppliers.received-orders');
     Route::post('/suppliers/{supplier}/received-orders', [SuppliersController::class, 'storeReceivedOrder'])->name('suppliers.received-orders.store');
+    
+    Route::post('/suppliers/received-orders/cancel-edit', [SuppliersController::class, 'cancelEditReceivedOrder'])->name('suppliers.received-orders.cancel-edit');
+    Route::get('/suppliers/received-orders/{id}/edit', [SuppliersController::class, 'editReceivedOrder'])->name('suppliers.received-orders.edit');
+    Route::put('/suppliers/received-orders/{id}', [SuppliersController::class, 'updateReceivedOrder'])->name('suppliers.received-orders.update');
 
     Route::get('/suppliers-accounts', [SuppliersController::class, 'accountsIndex'])->name('suppliers.accounts');
     Route::get('/suppliers/{supplier}/account', [SuppliersController::class, 'accountDetails'])->name('suppliers.account');

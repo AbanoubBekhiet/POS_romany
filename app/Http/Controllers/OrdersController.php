@@ -257,11 +257,30 @@ class OrdersController extends Controller
 
     public function destroy($id)
     {
-        $order = Order::findOrFail($id);
+        $order = Order::with(['products', 'returns'])->findOrFail($id);
+        
+        \Illuminate\Support\Facades\DB::beginTransaction();
         try {
+            // Restore stock for products (excluding what was already returned)
+            foreach ($order->products as $product) {
+                $orderedQty = $product->pivot->quantity;
+                $returnedQty = $order->returns->where('product_id', $product->id)->sum('quantity');
+                $netQty = $orderedQty - $returnedQty;
+
+                if ($netQty > 0) {
+                    \App\Models\Product::where('id', $product->id)->increment('stock', $netQty);
+                }
+            }
+
+            // Delete associated customer transactions (to revert credit balance)
+            \App\Models\CustomerTransaction::where('order_id', $order->id)->delete();
+
             $order->delete();
-            session()->flash('success', 'تم حذف الطلب بنجاح!');
+            
+            \Illuminate\Support\Facades\DB::commit();
+            session()->flash('success', 'تم حذف الطلب بنجاح وإعادة الكميات للمخزن.');
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
             Log::error("Failed to delete order {$id}: " . $e->getMessage());
             session()->flash('error', 'حدث خطأ أثناء حذف الطلب.');
         }
@@ -287,7 +306,7 @@ class OrdersController extends Controller
             'payment_type'     => $order->payment_type ?? 'كاش',
             'paid_amount'      => floatval($order->paid_amount ?? 0),
             'profit'           => floatval($order->profit ?? 0),
-            'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('j F Y g:i a') : '—',
+            'date'             => $order->created_at ? $order->created_at->locale('ar')->translatedFormat('Y-m-d g:i a') : '—',
             'previous_balance' => floatval($order->previous_balance ?? 0),
             'credit_used'      => floatval($order->credit_used ?? 0),
         ];
