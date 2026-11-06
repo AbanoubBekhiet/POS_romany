@@ -13,16 +13,19 @@ class SettingsController extends Controller
     {
         $receiptName    = Setting::get('receipt_name', 'أبو الدهب');
         $receiptLogoVal = Setting::get('receipt_logo');
-        $receiptLogoUrl = $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null;
+        $disk           = \Illuminate\Support\Facades\Storage::disk('public');
+
+        $version = ($receiptLogoVal && $disk->exists($receiptLogoVal))
+            ? $disk->lastModified($receiptLogoVal)
+            : time();
+
+        $receiptLogoUrl = $receiptLogoVal ? route('settings.logo') . '?v=' . $version : null;
 
         $receiptLogoBase64 = null;
-        if ($receiptLogoVal) {
-            $disk = \Illuminate\Support\Facades\Storage::disk('public');
-            if ($disk->exists($receiptLogoVal)) {
-                $mime = $disk->mimeType($receiptLogoVal);
-                $content = $disk->get($receiptLogoVal);
-                $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
-            }
+        if ($receiptLogoVal && $disk->exists($receiptLogoVal)) {
+            $mime = $disk->mimeType($receiptLogoVal);
+            $content = $disk->get($receiptLogoVal);
+            $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
         }
 
         $phone1         = Setting::get('phone1', '');
@@ -44,10 +47,13 @@ class SettingsController extends Controller
     {
         $request->validate([
             'receipt_name' => 'required|string|max:255',
-            'receipt_logo' => 'nullable|image|mimes:png,jpg,jpeg,gif,svg|max:2048',
+            'receipt_logo' => 'nullable|file|mimes:png,jpg,jpeg,gif,svg,webp|max:10240',
 
             'phone1'       => 'nullable|string|max:30',
             'phone2'       => 'nullable|string|max:30',
+        ], [
+            'receipt_logo.max'   => 'حجم الشعار يجب ألا يتجاوز 10 ميجابايت',
+            'receipt_logo.mimes' => 'صيغة الشعار يجب أن تكون صورة (PNG, JPG, JPEG, WEBP, GIF, SVG)',
         ]);
 
         Setting::set('receipt_name', $request->receipt_name);
@@ -56,7 +62,7 @@ class SettingsController extends Controller
         Setting::set('phone2', $request->phone2 ?? '');
 
         if ($request->hasFile('receipt_logo')) {
-            // Delete old logo
+            // Delete old logo file
             $oldLogo = Setting::get('receipt_logo');
             if ($oldLogo && Storage::disk('public')->exists($oldLogo)) {
                 Storage::disk('public')->delete($oldLogo);
@@ -72,7 +78,7 @@ class SettingsController extends Controller
             Setting::set('receipt_logo', '');
         }
 
-        return redirect()->back()->with('success', 'تم حفظ الإعدادات بنجاح');
+        return redirect()->route('settings')->with('success', 'تم حفظ الإعدادات بنجاح');
     }
 
     public function resetProductsQuantities()

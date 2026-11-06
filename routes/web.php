@@ -128,7 +128,7 @@ Route::get('/app-storage/{id}/{filename}', function ($id, $filename) {
 
     return response($file, 200)
         ->header('Content-Type', $mime)
-        ->header('Cache-Control', 'public, max-age=86400');
+        ->header('Cache-Control', 'no-cache, private, must-revalidate');
 })->name('app-storage.show');
 
 Route::get('/settings-logo', function () {
@@ -143,6 +143,6 @@ Route::get('/settings-logo', function () {
 
     return response($file, 200)
         ->header('Content-Type', $mime)
-        ->header('Cache-Control', 'public, max-age=86400');
+        ->header('Cache-Control', 'no-cache, private, must-revalidate');
 })->name('settings.logo');
 

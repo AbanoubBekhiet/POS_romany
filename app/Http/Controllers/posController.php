@@ -475,31 +475,82 @@ class posController extends Controller
             'html' => 'required|string',
         ]);
 
-        try {
-            \Illuminate\Support\Facades\Log::info("Print HTML starts with: " . substr($request->html, 0, 1000));
-            if (strpos($request->html, 'data:image') !== false) {
-                \Illuminate\Support\Facades\Log::info("Print HTML CONTAINS data:image (base64)");
-            } else {
-                \Illuminate\Support\Facades\Log::info("Print HTML DOES NOT contain base64 image");
-            }
-            $system = app(\Native\Desktop\System::class);
-            $system->print(rawurlencode($request->html), null, [
-                'silent' => true,
-                'printBackground' => true,
-                'pageSize' => 'A5',
-                'margins' => [
-                    'marginType' => 'custom',
-                    'top' => 0.47,
-                    'bottom' => 0.47,
-                    'left' => 0.47,
-                    'right' => 0.47,
-                ],
-            ]);
+        $html = $request->html;
 
-            return response()->json(['success' => true]);
+        // Convert local storage images to base64 so logo always renders in print
+        $html = preg_replace_callback('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', function ($matches) {
+            $src = $matches[1];
+            if (str_starts_with($src, 'data:')) {
+                return $matches[0];
+            }
+            if (str_contains($src, '/storage/')) {
+                $relativePath = substr($src, strpos($src, '/storage/') + strlen('/storage/'));
+                $localPath = $this->resolvePublicStoragePath($relativePath);
+                if ($localPath && file_exists($localPath)) {
+                    $mime = mime_content_type($localPath) ?: 'image/jpeg';
+                    $base64 = base64_encode(file_get_contents($localPath));
+                    return str_replace($src, "data:{$mime};base64,{$base64}", $matches[0]);
+                }
+            }
+            return $matches[0];
+        }, $html);
+
+        try {
+            $apiUrl = env('NATIVEPHP_API_URL') ?: config('nativephp-internal.api_url', 'http://127.0.0.1:4000/api/');
+            $secret = (string) config('nativephp-internal.secret');
+
+            // Send print request directly to NativePHP with a proper 15s timeout
+            $response = \Illuminate\Support\Facades\Http::asJson()
+                ->timeout(15)
+                ->withHeaders(['X-NativePHP-Secret' => $secret])
+                ->post(rtrim($apiUrl, '/') . '/system/print', [
+                    'html' => rawurlencode($html),
+                    'printer' => '',
+                    'settings' => [
+                        'silent' => true,
+                        'printBackground' => true,
+                        'pageSize' => 'A5',
+                        'margins' => [
+                            'marginType' => 'custom',
+                            'top' => 0.47,
+                            'bottom' => 0.47,
+                            'left' => 0.47,
+                            'right' => 0.47,
+                        ],
+                    ],
+                ]);
+
+            if ($response->successful()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'تمت الطباعة بنجاح',
+                ]);
+            }
+
+            // Check if error is because no printer is connected
+            $data = $response->json();
+            $code = $data['code'] ?? '';
+            $error = strtolower($data['error'] ?? '');
+
+            if ($response->status() === 503 || $code === 'NO_PRINTERS' || str_contains($error, 'no printer')) {
+                return response()->json([
+                    'success' => false,
+                    'no_printer' => true,
+                    'message' => 'لا يوجد طابعة متصلة',
+                ]);
+            }
+
+            Log::warning('Print response: ' . json_encode($data));
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يوجد طابعة متصلة',
+            ]);
         } catch (\Exception $e) {
             Log::error('Print failed: ' . $e->getMessage());
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يوجد طابعة متصلة',
+            ], 500);
         }
     }
     public function editOrder($id)
@@ -732,5 +783,28 @@ class posController extends Controller
         
         session()->flash('success', 'تم إلغاء التعديل والعودة للوضع الطبيعي');
         return redirect()->route('pos');
+    }
+
+    private function resolvePublicStoragePath(string $relativePath): ?string
+    {
+        $cleanRelative = ltrim(explode('?', $relativePath)[0], '/');
+
+        $possibleRoots = array_filter([
+            config('filesystems.disks.public.root'),
+            storage_path('app/public'),
+            env('NATIVEPHP_STORAGE_PATH') ? env('NATIVEPHP_STORAGE_PATH') . '/app/public' : null,
+            env('NATIVEPHP_USER_DATA_PATH') ? env('NATIVEPHP_USER_DATA_PATH') . '/storage/app/public' : null,
+            (getenv('HOME') ?: ($_SERVER['HOME'] ?? '')) . '/.config/abu-eldahab/storage/app/public',
+            public_path('storage'),
+        ]);
+
+        foreach ($possibleRoots as $root) {
+            $full = rtrim($root, '/') . '/' . $cleanRelative;
+            if (file_exists($full)) {
+                return $full;
+            }
+        }
+
+        return null;
     }
 }

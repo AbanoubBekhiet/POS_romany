@@ -1,11 +1,11 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, FileText, Trash2 } from 'lucide-react'
 
 export default function SettingsIndex({ settings = {} }) {
-    const { flash } = usePage().props
+    const { flash, errors } = usePage().props
 
     const [receiptName, setReceiptName] = useState(settings.receipt_name || 'أبو الدهب')
     const [phone1, setPhone1]           = useState(settings.phone1 || '')
@@ -17,10 +17,22 @@ export default function SettingsIndex({ settings = {} }) {
     const [processing, setProcessing]   = useState(false)
     const fileRef = useRef(null)
 
+    useEffect(() => {
+        if (settings.receipt_logo_url) {
+            setLogoPreview(settings.receipt_logo_url)
+        } else if (!logoFile) {
+            setLogoPreview(null)
+        }
+        if (settings.receipt_name) setReceiptName(settings.receipt_name)
+        if (settings.phone1 !== undefined) setPhone1(settings.phone1 || '')
+        if (settings.phone2 !== undefined) setPhone2(settings.phone2 || '')
+    }, [settings])
+
     const handleLogoChange = (e) => {
         const file = e.target.files[0]
         if (!file) return
         setLogoFile(file)
+        setLogoRemoved(false)
         const reader = new FileReader()
         reader.onloadend = () => setLogoPreview(reader.result)
         reader.readAsDataURL(file)
@@ -37,16 +49,20 @@ export default function SettingsIndex({ settings = {} }) {
         e.preventDefault()
         setProcessing(true)
 
-        const formData = new FormData()
-        formData.append('receipt_name', receiptName)
-
-        formData.append('phone1', phone1)
-        formData.append('phone2', phone2)
-        if (logoFile) formData.append('receipt_logo', logoFile)
-        if (logoRemoved && !logoFile) formData.append('remove_logo', '1')
-
-        router.post('/settings', formData, {
+        router.post('/settings', {
+            receipt_name: receiptName,
+            phone1: phone1,
+            phone2: phone2,
+            receipt_logo: logoFile,
+            remove_logo: logoRemoved && !logoFile ? '1' : '0',
+        }, {
             forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setLogoFile(null)
+                setLogoRemoved(false)
+                if (fileRef.current) fileRef.current.value = ''
+            },
             onFinish: () => setProcessing(false),
         })
     }
@@ -112,6 +128,11 @@ export default function SettingsIndex({ settings = {} }) {
                                 onFocus={e => Object.assign(e.target.style, focusStyle)}
                                 onBlur={e => Object.assign(e.target.style, blurStyle)}
                             />
+                            {errors?.receipt_name && (
+                                <p className="text-xs mt-1.5 text-[#C0392B] font-bold">
+                                    {errors.receipt_name}
+                                </p>
+                            )}
                         </div>
 
                         {/* Divider */}
@@ -164,7 +185,7 @@ export default function SettingsIndex({ settings = {} }) {
                                 شعار المحل (اختياري)
                             </label>
                             <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
-                                سيظهر الشعار في أعلى الفاتورة المطبوعة — PNG أو JPG بحد أقصى 2 ميجابايت
+                                سيظهر الشعار في أعلى الفاتورة المطبوعة — PNG, JPG, WEBP حتى 10 ميجابايت
                             </p>
 
                             {logoPreview ? (
@@ -200,14 +221,17 @@ export default function SettingsIndex({ settings = {} }) {
                                 >
                                     <ImageIcon className="w-10 h-10 mb-3" style={{ color: '#B8B5AE' }} />
                                     <p className="text-sm font-semibold" style={{ color: '#5C5950' }}>اضغط لرفع الشعار</p>
-                                    <p className="text-xs mt-1" style={{ color: '#B8B5AE' }}>PNG, JPG — حتى 2 ميجابايت</p>
-                                    <input ref={fileRef} type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
+                                    <p className="text-xs mt-1" style={{ color: '#B8B5AE' }}>PNG, JPG, WEBP — حتى 10 ميجابايت</p>
                                 </label>
                             )}
 
-                            {/* Hidden file input for change button */}
-                            {logoPreview && (
-                                <input ref={fileRef} type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
+                            {/* Single hidden file input */}
+                            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={handleLogoChange} className="hidden" />
+
+                            {errors?.receipt_logo && (
+                                <p className="text-xs mt-2 text-[#C0392B] font-bold">
+                                    {errors.receipt_logo}
+                                </p>
                             )}
                         </div>
                     </div>

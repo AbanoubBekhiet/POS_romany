@@ -61,9 +61,11 @@ class HandleInertiaRequests extends Middleware
             $receiptLogoVal = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
 
             $receiptLogoBase64 = null;
+            $version = time();
             if ($receiptLogoVal) {
                 $disk = \Illuminate\Support\Facades\Storage::disk('public');
                 if ($disk->exists($receiptLogoVal)) {
+                    $version = $disk->lastModified($receiptLogoVal);
                     $mime = $disk->mimeType($receiptLogoVal);
                     $content = $disk->get($receiptLogoVal);
                     $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
@@ -74,7 +76,7 @@ class HandleInertiaRequests extends Middleware
             $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
             return [
                 'receipt_name'        => $receiptName,
-                'receipt_logo_url'    => $receiptLogoVal ? route('settings.logo') . '?v=' . md5($receiptLogoVal) : null,
+                'receipt_logo_url'    => $receiptLogoVal ? route('settings.logo') . '?v=' . $version : null,
                 'receipt_logo_base64' => $receiptLogoBase64,
 
                 'phone1'              => $phone1,
