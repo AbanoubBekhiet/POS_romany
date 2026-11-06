@@ -63,18 +63,20 @@ class posController extends Controller
 
         // Load active cart from database
         $activeCartItems = \App\Models\Cart::with('product')->where('user_id', auth()->id())->get();
-        $formattedActiveCart = $activeCartItems->map(function ($item) {
-            return [
-                'id'          => $item->product_id,
-                'name'        => optional($item->product)->name,
-                'price'       => floatval($item->price),
-                'cost_price'  => floatval(optional($item->product)->cost_price),
-                'quantity'    => floatval($item->quantity),
-                'unit'        => optional($item->product)->unit,
-                'stock'       => floatval(optional($item->product)->stock),
-                'image'       => optional($item->product)->image,
-            ];
-        });
+        $formattedActiveCart = $activeCartItems
+            ->filter(fn($item) => $item->product !== null)
+            ->map(function ($item) {
+                return [
+                    'id'          => $item->product_id,
+                    'name'        => optional($item->product)->name,
+                    'price'       => floatval($item->price),
+                    'cost_price'  => floatval(optional($item->product)->cost_price),
+                    'quantity'    => floatval($item->quantity),
+                    'unit'        => optional($item->product)->unit,
+                    'stock'       => floatval(optional($item->product)->stock),
+                    'image'       => optional($item->product)->image,
+                ];
+            })->values();
 
         $activeCustomer = session('pos_active_customer_id') 
             ? User::find(session('pos_active_customer_id')) 
@@ -117,16 +119,20 @@ class posController extends Controller
     public function syncCart(Request $request)
     {
         $request->validate([
-            'items'       => 'nullable|array',
-            'items.*.id'  => 'required|exists:products,id',
+            'items'            => 'nullable|array',
+            'items.*.id'       => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric',
-            'items.*.price' => 'required|numeric|min:0',
-            'customer_id' => 'nullable|exists:users,id',
+            'items.*.price'    => 'required|numeric|min:0',
+            'customer_id'      => 'nullable',
         ]);
 
         DB::beginTransaction();
         try {
             $userId = auth()->id();
+            if (!$userId) {
+                return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+            }
+
             \App\Models\Cart::where('user_id', $userId)->delete();
 
             if (!empty($request->items)) {
@@ -146,7 +152,7 @@ class posController extends Controller
                 \App\Models\Cart::insert($insertData);
             }
 
-            if ($request->customer_id) {
+            if ($request->customer_id && User::where('id', $request->customer_id)->exists()) {
                 session(['pos_active_customer_id' => $request->customer_id]);
             } else {
                 session()->forget('pos_active_customer_id');
@@ -157,7 +163,7 @@ class posController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Failed to sync active cart: ' . $e->getMessage());
-            return response()->json(['success' => false], 500);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }
 
@@ -330,14 +336,7 @@ class posController extends Controller
 
         DB::beginTransaction();
         try {
-            // Verify stock first
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['id']);
-                if ($product->stock < $item['quantity']) {
-                    session()->flash('error', "الكمية المطلوبة من المنتج '{$product->name}' غير متوفرة بالمخزن");
-                    return redirect()->route('pos');
-                }
-            }
+            // Stock check removed: allow selling even when stock is zero or goes negative
 
             // Calculate previous balance
             $previousBalance = floatval(CustomerTransaction::where('user_id', $request->customer_id)->sum('amount'));
@@ -582,18 +581,7 @@ class posController extends Controller
 
         DB::beginTransaction();
         try {
-            // Validate stock based on available = stock + old_qty
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['id']);
-                $oldPivot = $oldOrder->products->firstWhere('id', $item['id']);
-                $oldQty = $oldPivot ? $oldPivot->pivot->quantity : 0;
-                
-                $available = $product->stock + $oldQty;
-                if ($available < $item['quantity']) {
-                    session()->flash('error', "الكمية المطلوبة من المنتج '{$product->name}' غير متوفرة بالمخزن");
-                    return redirect()->route('pos');
-                }
-            }
+            // Stock check removed: allow selling even when stock is zero or goes negative
 
             // Restore all old stock
             foreach ($oldOrder->products as $op) {

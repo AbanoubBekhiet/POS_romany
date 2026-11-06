@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { router } from '@inertiajs/react'
 import CartItem from './CartItem'
 import ConfirmDialog from '../../../shared/components/ConfirmDialog'
-import { ShoppingBag, Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
+import { Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -95,7 +95,6 @@ export default function Cart({
 
                 {/* Title + counts */}
                 <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <ShoppingBag className="w-4 h-4 text-[#2E5A44]" />
                     <h2 className="text-sm font-bold text-[#1A2D23] whitespace-nowrap">
                         {edit_order ? `تعديل الطلب #${edit_order.id}` : 'الطلب الحالي'}
                     </h2>
@@ -155,18 +154,6 @@ export default function Cart({
                     </div>
                 )}
 
-                {/* Action icons */}
-                <div className="flex items-center gap-0.5 flex-shrink-0 mr-auto">
-                    {items.length > 0 && (
-                        <button
-                            onClick={onClear}
-                            className="p-1.5 rounded-lg hover:bg-[#FDEEEC] text-[#9A978F] hover:text-[#C0392B] transition-colors"
-                            title="تفريغ السلة"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                    )}
-                </div>
             </div>
 
             {/* ── Customer Searchable Dropdown ── */}
@@ -274,68 +261,71 @@ export default function Cart({
             </div>
 
             {/* ── Cart Items ── */}
-            <div className="flex-1 overflow-y-auto p-3">
-                {items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full py-12 text-center">
-                        <div className="w-16 h-16 rounded-2xl bg-[#FAF9F6] flex items-center justify-center mb-3 border border-[#EAE8E2]">
-                            <ShoppingBag className="w-8 h-8" style={{ stroke: '#B8B5AE' }} />
-                        </div>
-                        <p className="text-sm font-bold text-[#5C5950]">السلة فارغة حالياً</p>
-                        <p className="text-xs text-[#9A978F] mt-1">اضغط على أي منتج لإضافته</p>
-                        
-                        {edit_order && (
-                            <div className="mt-8 p-4 bg-[#FDEEEC] border border-[#F5C2C0] rounded-xl max-w-xs">
-                                <p className="text-xs font-bold text-[#C0392B] mb-2">هل ترغب في إلغاء هذا الطلب بالكامل؟</p>
-                                <p className="text-[10px] text-[#922B21] mb-3">لقد قمت بإزالة جميع المنتجات من الطلب. إذا كنت ترغب في حذفه نهائياً، اضغط على الزر أدناه.</p>
-                                <div className="flex flex-col gap-2">
-                                    <button
-                                        onClick={() => setShowDeleteConfirm(true)}
-                                        className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#C0392B] text-white text-xs font-bold hover:bg-[#A93226]"
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        حذف الطلب نهائياً
-                                    </button>
-                                    <button
-                                        onClick={() => router.post('/pos/cancel-edit', {}, { onSuccess: () => onClear() })}
-                                        className="w-full py-2 rounded-lg bg-white border border-[#D6D4CE] text-[#5C5950] text-xs font-bold hover:bg-[#EAE8E2]"
-                                    >
-                                        إلغاء التعديل
-                                    </button>
+            <div 
+                className="flex-1 overflow-y-scroll p-3 cart-items-scroll" 
+                dir="ltr"
+                style={{ direction: 'ltr' }}
+            >
+                <div dir="rtl" style={{ direction: 'rtl' }} className="h-full flex flex-col">
+                    {items.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-full py-12 text-center">
+                            <p className="text-sm font-bold text-[#5C5950]">السلة فارغة حالياً</p>
+                            <p className="text-xs text-[#9A978F] mt-1">اضغط على أي منتج لإضافته</p>
+                            
+                            {edit_order && (
+                                <div className="mt-8 p-4 bg-[#FDEEEC] border border-[#F5C2C0] rounded-xl max-w-xs">
+                                    <p className="text-xs font-bold text-[#C0392B] mb-2">هل ترغب في إلغاء هذا الطلب بالكامل؟</p>
+                                    <p className="text-[10px] text-[#922B21] mb-3">لقد قمت بإزالة جميع المنتجات من الطلب. إذا كنت ترغب في حذفه نهائياً، اضغط على الزر أدناه.</p>
+                                    <div className="flex flex-col gap-2">
+                                        <button
+                                            onClick={() => setShowDeleteConfirm(true)}
+                                            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#C0392B] text-white text-xs font-bold hover:bg-[#A93226]"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            حذف الطلب نهائياً
+                                        </button>
+                                        <button
+                                            onClick={() => router.post('/pos/cancel-edit', {}, { onSuccess: () => onClear() })}
+                                            className="w-full py-2 rounded-lg bg-white border border-[#D6D4CE] text-[#5C5950] text-xs font-bold hover:bg-[#EAE8E2]"
+                                        >
+                                            إلغاء التعديل
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto w-full">
-                        <table className="w-full text-sm text-right">
-                            <thead className="text-xs text-[#5C5950] bg-[#FAF9F6] border-b border-[#EAE8E2]">
-                                <tr>
-                                    <th className="px-1 py-2 font-semibold text-center w-6">#</th>
-                                    <th className="px-2 py-2 font-semibold text-right">اسم الصنف</th>
-                                    <th className="px-2 py-2 font-semibold text-center">الوحدة</th>
-                                    <th className="px-2 py-2 font-semibold text-right">السعر</th>
-                                    <th className="px-2 py-2 font-semibold text-center">الكمية</th>
-                                    <th className="px-2 py-2 font-semibold text-left">إجمالي منتج</th>
-                                    <th className="px-1 py-2"></th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F0EEE8]">
-                                {items.map((item, index) => (
-                                    <CartItem
-                                        key={item.id}
-                                        index={index}
-                                        item={item}
-                                        onIncrement={onIncrement}
-                                        onDecrement={onDecrement}
-                                        onQuantityChange={onQuantityChange}
-                                        onRemove={onRemove}
-                                        onPriceChange={onPriceChange}
-                                    />
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                            )}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto w-full">
+                            <table className="w-full text-sm text-right">
+                                <thead className="text-xs text-[#5C5950] bg-[#FAF9F6] border-b border-[#EAE8E2] sticky top-0 z-10">
+                                    <tr>
+                                        <th className="px-1 py-2 font-semibold text-center w-6">#</th>
+                                        <th className="px-2 py-2 font-semibold text-right">اسم الصنف</th>
+                                        <th className="px-2 py-2 font-semibold text-center">الوحدة</th>
+                                        <th className="px-2 py-2 font-semibold text-center">السعر</th>
+                                        <th className="px-2 py-2 font-semibold text-center">الكمية</th>
+                                        <th className="px-2 py-2 font-semibold text-left">إجمالي منتج</th>
+                                        <th className="px-1 py-2"></th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#F0EEE8]">
+                                    {items.map((item, index) => (
+                                        <CartItem
+                                            key={item.id}
+                                            index={index}
+                                            item={item}
+                                            onIncrement={onIncrement}
+                                            onDecrement={onDecrement}
+                                            onQuantityChange={onQuantityChange}
+                                            onRemove={onRemove}
+                                            onPriceChange={onPriceChange}
+                                        />
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* ── Footer ── */}

@@ -88,15 +88,15 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
             </td>
 
             {/* Price (editable) */}
-            <td className="px-2 py-3">
-                <div className="flex items-center justify-end gap-1">
+            <td className="px-2 py-3 text-center">
+                <div className="flex items-center justify-center gap-1">
                     <input
                         type="number"
                         value={tempPrice}
                         onChange={(e) => setTempPrice(e.target.value)}
                         onBlur={handlePriceBlur}
                         onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-                        className="w-16 text-right text-xs font-bold text-[#1A2D23] bg-transparent border-b border-transparent hover:border-[#E2E0DA] focus:border-[#2E5A44] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="w-16 text-center text-xs font-bold text-[#1A2D23] bg-transparent border-b border-transparent hover:border-[#E2E0DA] focus:border-[#2E5A44] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         min="0" step="0.01"
                     />
                     <span className="text-xs text-[#9A978F] whitespace-nowrap">ج</span>
@@ -142,10 +142,10 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
             <td className="px-1 py-3 text-left">
                 <button
                     onClick={() => onRemove(item.id)}
-                    className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-[#FDEEEC] transition-all"
-                    title="حذف"
+                    className="p-1.5 rounded-lg text-[#C0392B] hover:bg-[#FDEEEC] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+                    title="حذف الصنف"
                 >
-                    <Trash2 className="w-3.5 h-3.5 text-[#C0392B]" />
+                    <Trash2 className="w-4 h-4 text-[#C0392B]" />
                 </button>
             </td>
         </tr>

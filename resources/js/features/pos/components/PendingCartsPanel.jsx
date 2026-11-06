@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
-import { usePage, router } from '@inertiajs/react'
-import { Trash2, Archive } from 'lucide-react'
+import { usePage } from '@inertiajs/react'
 
 // Horizontal strip — rendered inside the header bar
 export default function PendingCartsPanel({ onResume }) {
@@ -20,19 +19,9 @@ export default function PendingCartsPanel({ onResume }) {
         }
     }, [pageData])
 
-    const handleDelete = (id, e) => {
-        e.stopPropagation()
-        router.delete(`/pos/pending-carts/${id}`, {
-            preserveState: true,
-            preserveScroll: true,
-            only: ['pendingCarts'],
-        })
-    }
-
     if (allCarts.length === 0) {
         return (
             <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-[#FAF9F6] border border-[#EAE8E2]">
-                <Archive className="w-3.5 h-3.5 text-[#C8C5BE]" />
                 <span className="text-xs text-[#9A978F] whitespace-nowrap">لا توجد سلات معلقة</span>
             </div>
         )
@@ -55,12 +44,6 @@ export default function PendingCartsPanel({ onResume }) {
                             {parseFloat(cart.total).toFixed(2)} ج
                         </p>
                     </div>
-                    <button
-                        onClick={(e) => handleDelete(cart.id, e)}
-                        className="flex-shrink-0 p-0.5 rounded hover:bg-[#FDEEEC] text-[#C8C5BE] hover:text-[#C0392B] opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                        <Trash2 className="w-3 h-3" />
-                    </button>
                 </button>
             ))}
         </div>

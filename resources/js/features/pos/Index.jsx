@@ -6,17 +6,62 @@ import Cart from './components/Cart'
 import POSProductCard from './components/POSProductCard'
 import PendingCartsPanel from './components/PendingCartsPanel'
 import CategoryFilter from '../products/components/CategoryFilter'
-import { Minimize2, ArrowLeft, RefreshCw, ShoppingBag, Printer, X, Check, AlertCircle } from 'lucide-react'
+import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle } from 'lucide-react'
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 import { printA5 } from '../../shared/utils/printA5'
 
 export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order }) {
     const { flash, appSettings } = usePage().props
 
-    // ── Active cart state (starts empty) ──────────────────────────────
-    const [cart, setCart]                         = useState(activeCart || [])
     const defaultCustomer = customers?.find(c => c.name === 'بيع يومي') || null
-    const [selectedCustomer, setSelectedCustomer] = useState(activeCustomer || defaultCustomer)
+
+    // ── Active cart state (starts from server props or localStorage fallback) ──────────────────────────────
+    const [cart, setCart] = useState(() => {
+        if (edit_order) {
+            return activeCart || []
+        }
+        let localItems = []
+        try {
+            const saved = localStorage.getItem('pos_active_cart')
+            if (saved) {
+                const parsed = JSON.parse(saved)
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    localItems = parsed
+                }
+            }
+        } catch (e) {}
+
+        if (activeCart && activeCart.length > 0 && localItems.length === 0) {
+            return activeCart
+        }
+        if (localItems.length > 0 && (!activeCart || activeCart.length === 0)) {
+            return localItems
+        }
+        if (localItems.length > (activeCart?.length || 0)) {
+            return localItems
+        }
+        return activeCart || []
+    })
+
+    const [selectedCustomer, setSelectedCustomer] = useState(() => {
+        if (edit_order) {
+            return activeCustomer || defaultCustomer
+        }
+        if (activeCustomer) {
+            return activeCustomer
+        }
+        try {
+            const savedCust = localStorage.getItem('pos_active_customer')
+            if (savedCust) {
+                const parsed = JSON.parse(savedCust)
+                if (parsed && parsed.id) {
+                    const found = customers?.find(c => c.id === parsed.id)
+                    return found || parsed
+                }
+            }
+        } catch (e) {}
+        return activeCustomer || defaultCustomer
+    })
     const [showCart, setShowCart]                 = useState(false)
     const [isSaving, setIsSaving]                 = useState(false)
 
@@ -101,8 +146,16 @@ export default function POSIndex({ products: paginationData, categories, custome
     // Handle resumed cart flash
     useEffect(() => {
         if (flash?.resumed_cart) {
-            setCart(flash.resumed_cart.items || [])
-            setSelectedCustomer(flash.resumed_cart.customer || null)
+            const resumedItems = flash.resumed_cart.items || []
+            const resumedCustomer = flash.resumed_cart.customer || null
+            setCart(resumedItems)
+            setSelectedCustomer(resumedCustomer)
+            try {
+                localStorage.setItem('pos_active_cart', JSON.stringify(resumedItems))
+                if (resumedCustomer) {
+                    localStorage.setItem('pos_active_customer', JSON.stringify(resumedCustomer))
+                }
+            } catch (e) {}
         }
     }, [flash?.resumed_cart])
 
@@ -110,34 +163,97 @@ export default function POSIndex({ products: paginationData, categories, custome
     useEffect(() => {
         if (flash?.completed_order) {
             setReceipt(flash.completed_order)
-            setCart([])
-            setSelectedCustomer(defaultCustomer)
+            clearCart()
         }
     }, [flash?.completed_order, defaultCustomer])
 
-    // ── Sync cart to backend ───────────────────────────────────────────
+    // ── Ref tracking for instant unmount / navigation persistence ──────
+    const cartRef = useRef(cart)
+    const customerRef = useRef(selectedCustomer)
+    const syncTimeoutRef = useRef(null)
+    const abortControllerRef = useRef(null)
+
+    // ── Sync cart to localStorage immediately & to backend with debounce + race protection ──
     useEffect(() => {
-        axios.post('/pos/sync-cart', {
-            items: cart,
-            customer_id: selectedCustomer?.id || null
-        }).catch(err => console.error('Failed to sync cart', err))
-    }, [cart, selectedCustomer])
+        cartRef.current = cart
+        customerRef.current = selectedCustomer
+
+        if (!edit_order) {
+            try {
+                if (cart && cart.length > 0) {
+                    localStorage.setItem('pos_active_cart', JSON.stringify(cart))
+                } else {
+                    localStorage.removeItem('pos_active_cart')
+                }
+            } catch (e) {}
+
+            try {
+                if (selectedCustomer) {
+                    localStorage.setItem('pos_active_customer', JSON.stringify(selectedCustomer))
+                } else {
+                    localStorage.removeItem('pos_active_customer')
+                }
+            } catch (e) {}
+        }
+
+        // Cancel previous pending sync timeout
+        if (syncTimeoutRef.current) {
+            clearTimeout(syncTimeoutRef.current)
+        }
+
+        // Debounce backend sync by 150ms to batch rapid interactions and avoid race conditions
+        syncTimeoutRef.current = setTimeout(() => {
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort()
+            }
+            abortControllerRef.current = new AbortController()
+
+            axios.post('/pos/sync-cart', {
+                items: cart,
+                customer_id: selectedCustomer?.id || null
+            }, {
+                signal: abortControllerRef.current.signal
+            }).catch(err => {
+                if (!axios.isCancel(err) && err.name !== 'CanceledError') {
+                    console.error('Failed to sync cart', err)
+                }
+            })
+        }, 150)
+
+        return () => {
+            if (syncTimeoutRef.current) {
+                clearTimeout(syncTimeoutRef.current)
+            }
+        }
+    }, [cart, selectedCustomer, edit_order])
+
+    // Save immediately before navigating away or unmounting
+    useEffect(() => {
+        const handleNavigatingAway = () => {
+            if (!edit_order && cartRef.current && cartRef.current.length > 0) {
+                try {
+                    localStorage.setItem('pos_active_cart', JSON.stringify(cartRef.current))
+                    if (customerRef.current) {
+                        localStorage.setItem('pos_active_customer', JSON.stringify(customerRef.current))
+                    }
+                } catch (e) {}
+            }
+        }
+
+        window.addEventListener('beforeunload', handleNavigatingAway)
+        const unregisterInertia = router.on('start', handleNavigatingAway)
+
+        return () => {
+            window.removeEventListener('beforeunload', handleNavigatingAway)
+            unregisterInertia()
+        }
+    }, [edit_order])
 
     // ── Cart manipulation ──────────────────────────────────────────────
     const addToCart = (product) => {
-        // Find product stock in database
-        if (product.stock <= 0) {
-            setNotice({ type: 'error', text: 'المنتج نفذ من المخزون!' })
-            return
-        }
-
         setCart(prev => {
             const existing = prev.find(i => i.id === product.id)
             if (existing) {
-                if (existing.quantity >= product.stock) {
-                    setNotice({ type: 'error', text: 'لا يمكن إضافة كمية أكبر من المخزون المتوفر!' })
-                    return prev
-                }
                 return prev.map(i => i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i)
             }
             return [...prev, { ...product, quantity: 1 }]
@@ -147,10 +263,6 @@ export default function POSIndex({ products: paginationData, categories, custome
     const increment = (id) => {
         setCart(prev => prev.map(i => {
             if (i.id === id) {
-                if (i.quantity >= i.stock) {
-                    setNotice({ type: 'error', text: 'الكمية المطلوبة تتجاوز المخزون المتوفر!' })
-                    return i
-                }
                 return { ...i, quantity: i.quantity + 1 }
             }
             return i
@@ -171,10 +283,6 @@ export default function POSIndex({ products: paginationData, categories, custome
         }
         setCart(prev => prev.map(i => {
             if (i.id === id) {
-                if (newQty > i.stock) {
-                    setNotice({ type: 'error', text: `الكمية المطلوبة تتجاوز المخزون المتوفر (${i.stock})!` })
-                    return { ...i, quantity: i.stock }
-                }
                 return { ...i, quantity: newQty }
             }
             return i
@@ -185,6 +293,10 @@ export default function POSIndex({ products: paginationData, categories, custome
     const clearCart = ()   => {
         setCart([])
         setSelectedCustomer(defaultCustomer)
+        try {
+            localStorage.removeItem('pos_active_cart')
+            localStorage.removeItem('pos_active_customer')
+        } catch (e) {}
     }
 
     // ── Save current cart as pending (Inertia POST) ────────────────────
@@ -415,7 +527,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                     onClick={() => setShowCart(!showCart)}
                     className="lg:hidden flex-shrink-0 relative p-2 rounded-lg bg-[#D5E6DC] text-[#2E5A44] border border-[#ADCBBB]"
                 >
-                    <ShoppingBag className="w-4 h-4" />
+                    <span className="text-xs font-bold">السلة</span>
                     {cartItemCount > 0 && (
                         <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2E5A44] text-white text-[9px] font-bold flex items-center justify-center">
                             {cartItemCount}

@@ -2,14 +2,10 @@ export default function POSProductCard({ product, onAdd }) {
     return (
         <button
             onClick={() => onAdd(product)}
-            disabled={product.stock === 0}
             className={`
                 w-full text-right bg-white rounded-lg border border-[#EAE8E2] px-2.5 py-1.5
                 transition-all duration-150 flex flex-row items-center justify-between gap-2
-                ${product.stock === 0
-                    ? 'opacity-40 cursor-not-allowed'
-                    : 'hover:border-[#ADCBBB] hover:shadow-sm active:scale-[0.97] cursor-pointer hover:bg-[#F7FAF8]'
-                }
+                hover:border-[#ADCBBB] hover:shadow-sm active:scale-[0.97] cursor-pointer hover:bg-[#F7FAF8]
             `}
             dir="rtl"
         >
@@ -23,8 +19,8 @@ export default function POSProductCard({ product, onAdd }) {
                             {product.unit}
                         </span>
                     )}
-                    {product.stock === 0 ? (
-                        <span className="text-[10px] font-bold bg-[#FDEEEC] text-[#C0392B] px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap">نفذ</span>
+                    {product.stock <= 0 ? (
+                        <span className="text-[10px] font-bold bg-[#FDEEEC] text-[#C0392B] px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap">{product.stock < 0 ? product.stock : 'نفذ'}</span>
                     ) : product.stock <= 5 ? (
                         <span className="text-[10px] font-bold bg-[#FEF3CD] text-[#B7860B] px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap">بقي {product.stock}</span>
                     ) : (
