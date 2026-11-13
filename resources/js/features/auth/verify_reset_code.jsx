@@ -65,6 +65,15 @@ export default function VerifyResetCode() {
                     </div>
                 )}
 
+                {/* Fallback: عرض الكود مباشرة لو فشل إرسال الإيميل */}
+                {flash?.mail_error && flash?.inline_token && (
+                    <div className="mb-4 p-4 rounded-xl text-center" style={{ backgroundColor: '#FEF9C3', border: '2px dashed #ADCBBB' }}>
+                        <p className="text-xs font-semibold text-amber-800 mb-2">⚠️ تعذّر إرسال البريد الإلكتروني — استخدم الرمز التالي مباشرة:</p>
+                        <div className="text-3xl font-black tracking-[0.4em] text-[#2E5A44] py-2">{flash.inline_token}</div>
+                        <p className="text-[11px] text-amber-700 mt-1">انسخ هذا الرمز واكتبه في الحقل أدناه</p>
+                    </div>
+                )}
+
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Code Input */}

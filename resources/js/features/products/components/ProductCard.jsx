@@ -1,5 +1,5 @@
 import { Badge } from '../../../shared/components'
-import { Edit2, Trash2 } from 'lucide-react'
+import { Edit2, Trash2, Truck } from 'lucide-react'
 
 export default function ProductCard({ product, onAddToCart, onEdit, onDelete }) {
     return (
@@ -68,6 +68,17 @@ export default function ProductCard({ product, onAddToCart, onEdit, onDelete }) 
                     <div className="mt-2 flex items-center justify-end gap-1">
                         <span className="text-[11px] font-semibold text-[#9A978F]">القطع في الوحدة:</span>
                         <span className="text-[11px] font-bold bg-[#EEF4F1] text-[#2E5A44] px-2 py-0.5 rounded-full">{product.number_of_items_in_unit}</span>
+                    </div>
+                )}
+
+                {/* Supplier */}
+                {product.supplier_name && (
+                    <div className="mt-2 flex items-center justify-end gap-1">
+                        <span className="text-[11px] font-semibold text-[#9A978F]">المورد:</span>
+                        <span className="text-[11px] font-bold flex items-center gap-0.5 px-2 py-0.5 rounded-full" style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>
+                            <Truck className="w-2.5 h-2.5" />
+                            {product.supplier_name}
+                        </span>
                     </div>
                 )}
 

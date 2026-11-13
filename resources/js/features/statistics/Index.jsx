@@ -3,7 +3,7 @@ import AppLayout from '../../shared/layouts/AppLayout'
 import {
     Lock, ShieldCheck, X, AlertCircle,
     TrendingUp, ShoppingBag, DollarSign,
-    CalendarDays, BarChart3, Wallet, Tag,
+    CalendarDays, BarChart3, Wallet, Tag, RotateCcw,
 } from 'lucide-react'
 
 function StatCard({ title, value, icon: Icon, accent = '#2E5A44', bg = '#EEF4F1' }) {
@@ -12,9 +12,9 @@ function StatCard({ title, value, icon: Icon, accent = '#2E5A44', bg = '#EEF4F1'
             <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: bg }}>
                 <Icon className="w-5 h-5" style={{ color: accent }} />
             </div>
-            <div className="text-right min-w-0">
-                <p className="text-xs font-semibold mb-0.5" style={{ color: '#9A978F' }}>{title}</p>
-                <p className="text-lg font-bold truncate" style={{ color: '#1A2D23' }}>{value}</p>
+            <div className="text-right flex-1">
+                <p className="text-xs font-semibold mb-0.5 whitespace-nowrap" style={{ color: '#9A978F' }}>{title}</p>
+                <p className="text-base font-bold break-words" style={{ color: '#1A2D23' }}>{value}</p>
             </div>
         </div>
     )
@@ -162,21 +162,23 @@ export default function StatisticsIndex({ unlocked: _initialUnlocked, stats: _in
             {/* اليوم الحالي */}
             <div className="mb-8" dir="rtl">
                 <SectionTitle sub="بيانات ثابتة للوقت الحالي">اليوم الحالي</SectionTitle>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                     <StatCard title="مبيعات اليوم"     value={stats?.today?.sales    ?? '—'} icon={DollarSign}  accent="#2E5A44" bg="#EEF4F1" />
                     <StatCard title="مكسب اليوم"       value={stats?.today?.profit   ?? '—'} icon={TrendingUp}  accent="#059669" bg="#D1FAE5" />
                     <StatCard title="عدد طلبات اليوم"  value={stats?.today?.orders   ?? '—'} icon={ShoppingBag} accent="#0D9488" bg="#CCFBF1" />
                     <StatCard title="خصومات اليوم"     value={stats?.today?.discount ?? '—'} icon={Tag}         accent="#D97706" bg="#FEF3C7" />
+                    <StatCard title="مرتجعات اليوم"    value={stats?.today?.returns  ?? '—'} icon={RotateCcw}   accent="#C0392B" bg="#FDEEEC" />
                 </div>
             </div>
 
             {/* الشهر الحالي */}
             <div className="mb-8" dir="rtl">
                 <SectionTitle sub="بيانات الشهر الجاري حتى الآن">الشهر الحالي</SectionTitle>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <StatCard title="مبيعات الشهر"  value={stats?.month?.sales    ?? '—'} icon={BarChart3}  accent="#7C3AED" bg="#EDE9FE" />
-                    <StatCard title="مكسب الشهر"    value={stats?.month?.profit   ?? '—'} icon={TrendingUp} accent="#D97706" bg="#FEF3C7" />
-                    <StatCard title="خصومات الشهر"  value={stats?.month?.discount ?? '—'} icon={Tag}        accent="#BE185D" bg="#FCE7F3" />
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <StatCard title="مبيعات الشهر"   value={stats?.month?.sales    ?? '—'} icon={BarChart3}  accent="#7C3AED" bg="#EDE9FE" />
+                    <StatCard title="مكسب الشهر"     value={stats?.month?.profit   ?? '—'} icon={TrendingUp} accent="#D97706" bg="#FEF3C7" />
+                    <StatCard title="خصومات الشهر"   value={stats?.month?.discount ?? '—'} icon={Tag}        accent="#BE185D" bg="#FCE7F3" />
+                    <StatCard title="مرتجعات الشهر"  value={stats?.month?.returns  ?? '—'} icon={RotateCcw}  accent="#C0392B" bg="#FDEEEC" />
                 </div>
             </div>
 
@@ -191,6 +193,7 @@ export default function StatisticsIndex({ unlocked: _initialUnlocked, stats: _in
                                     <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>الشهر</th>
                                     <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>المبيعات</th>
                                     <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>الأرباح (المكسب)</th>
+                                    <th className="px-6 py-3 text-xs font-bold" style={{ color: '#5C5950', borderBottom: '1px solid #EAE8E2' }}>المرتجعات</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -199,6 +202,7 @@ export default function StatisticsIndex({ unlocked: _initialUnlocked, stats: _in
                                         <td className="px-6 py-4 text-sm font-bold" style={{ color: '#1A2D23' }}>{m.label}</td>
                                         <td className="px-6 py-4 text-sm font-semibold" style={{ color: '#5C5950' }}>{m.sales}</td>
                                         <td className="px-6 py-4 text-sm font-bold text-emerald-600">{m.profit}</td>
+                                        <td className="px-6 py-4 text-sm font-bold text-red-500">{m.returns ?? '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -243,11 +247,12 @@ export default function StatisticsIndex({ unlocked: _initialUnlocked, stats: _in
                         <p className="text-xs font-semibold mb-3" style={{ color: '#9A978F' }}>
                             النتائج من <span style={{ color: '#2E5A44' }}>{rangeStats.range?.from}</span> إلى <span style={{ color: '#2E5A44' }}>{rangeStats.range?.to}</span>
                         </p>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                             <StatCard title="المبيعات في الفترة"  value={rangeStats.range?.sales    ?? '—'} icon={DollarSign}  accent="#2E5A44" bg="#EEF4F1" />
                             <StatCard title="المكسب في الفترة"   value={rangeStats.range?.profit   ?? '—'} icon={TrendingUp}  accent="#059669" bg="#D1FAE5" />
                             <StatCard title="عدد الطلبات"         value={rangeStats.range?.orders   ?? '—'} icon={ShoppingBag} accent="#0D9488" bg="#CCFBF1" />
                             <StatCard title="الخصومات في الفترة" value={rangeStats.range?.discount ?? '—'} icon={Tag}         accent="#D97706" bg="#FEF3C7" />
+                            <StatCard title="المرتجعات في الفترة" value={rangeStats.range?.returns  ?? '—'} icon={RotateCcw}   accent="#C0392B" bg="#FDEEEC" />
                         </div>
                     </div>
                 )}

@@ -45,6 +45,13 @@ export default function SettingsIndex({ settings = {} }) {
         if (fileRef.current) fileRef.current.value = ''
     }
 
+    const restoreDefaultLogo = () => {
+        setLogoFile(null)
+        setLogoPreview('/images/receipt-logo.png')
+        setLogoRemoved(false)
+        if (fileRef.current) fileRef.current.value = ''
+    }
+
     const handleSubmit = (e) => {
         e.preventDefault()
         setProcessing(true)
@@ -55,6 +62,7 @@ export default function SettingsIndex({ settings = {} }) {
             phone2: phone2,
             receipt_logo: logoFile,
             remove_logo: logoRemoved && !logoFile ? '1' : '0',
+            reset_default_logo: (logoPreview === '/images/receipt-logo.png' && !logoFile) ? '1' : '0',
         }, {
             forceFormData: true,
             preserveScroll: true,
@@ -181,9 +189,16 @@ export default function SettingsIndex({ settings = {} }) {
 
                         {/* Logo Upload */}
                         <div>
-                            <label className="block text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
-                                شعار المحل (اختياري)
-                            </label>
+                            <div className="flex items-center gap-2 mb-2">
+                                <label className="block text-sm font-bold" style={{ color: '#1A2D23' }}>
+                                    شعار المحل
+                                </label>
+                                {settings?.is_static_logo && logoPreview === '/images/receipt-logo.png' && (
+                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#EEF4F1', color: '#2E5A44' }}>
+                                        شعار افتراضي
+                                    </span>
+                                )}
+                            </div>
                             <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
                                 سيظهر الشعار في أعلى الفاتورة المطبوعة — PNG, JPG, WEBP حتى 10 ميجابايت
                             </p>
@@ -199,7 +214,8 @@ export default function SettingsIndex({ settings = {} }) {
                                     <button
                                         type="button"
                                         onClick={removeLogo}
-                                        className="absolute -top-2 -left-2 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-md transition-opacity hover:opacity-90"
+                                        title="حذف الشعار"
+                                        className="absolute -top-2 -left-2 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-md transition-opacity hover:opacity-90 cursor-pointer"
                                         style={{ backgroundColor: '#C0392B' }}
                                     >
                                         <X className="w-3.5 h-3.5" />
@@ -207,7 +223,7 @@ export default function SettingsIndex({ settings = {} }) {
                                     <button
                                         type="button"
                                         onClick={() => fileRef.current?.click()}
-                                        className="mt-3 flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors"
+                                        className="mt-3 flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
                                         style={{ color: '#2E5A44', backgroundColor: '#EEF4F1', border: '1px solid #ADCBBB' }}
                                     >
                                         <UploadCloud className="w-3.5 h-3.5" />
@@ -215,18 +231,42 @@ export default function SettingsIndex({ settings = {} }) {
                                     </button>
                                 </div>
                             ) : (
-                                <label
-                                    className="flex flex-col items-center justify-center w-full h-44 rounded-2xl cursor-pointer transition-colors hover:opacity-80"
-                                    style={{ border: '2px dashed #E2E0DA', backgroundColor: '#FAF9F6' }}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => fileRef.current?.click()}
+                                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
+                                    className="flex flex-col items-center justify-center w-full h-44 rounded-2xl cursor-pointer transition-all hover:bg-[#F4F3EF] hover:border-[#3A7259]"
+                                    style={{ border: '2px dashed #CBD5E1', backgroundColor: '#FAF9F6' }}
                                 >
-                                    <ImageIcon className="w-10 h-10 mb-3" style={{ color: '#B8B5AE' }} />
-                                    <p className="text-sm font-semibold" style={{ color: '#5C5950' }}>اضغط لرفع الشعار</p>
-                                    <p className="text-xs mt-1" style={{ color: '#B8B5AE' }}>PNG, JPG, WEBP — حتى 10 ميجابايت</p>
-                                </label>
+                                    <ImageIcon className="w-10 h-10 mb-3" style={{ color: '#94A3B8' }} />
+                                    <p className="text-sm font-bold" style={{ color: '#1E293B' }}>اضغط لاختيار شعار جديد</p>
+                                    <p className="text-xs mt-1" style={{ color: '#64748B' }}>PNG, JPG, WEBP — حتى 10 ميجابايت</p>
+                                    {settings?.is_static_logo && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                restoreDefaultLogo()
+                                            }}
+                                            className="mt-3 text-xs font-bold px-3 py-1.5 rounded-xl text-[#2E5A44] bg-[#EEF4F1] hover:bg-[#DCEEE4] transition-colors cursor-pointer border border-[#ADCBBB]"
+                                        >
+                                            استعادة الشعار الافتراضي
+                                        </button>
+                                    )}
+                                </div>
                             )}
 
                             {/* Single hidden file input */}
-                            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={handleLogoChange} className="hidden" />
+                            <input
+                                id="receipt_logo_input"
+                                ref={fileRef}
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                                onClick={e => { e.target.value = null }}
+                                onChange={handleLogoChange}
+                                className="hidden"
+                            />
 
                             {errors?.receipt_logo && (
                                 <p className="text-xs mt-2 text-[#C0392B] font-bold">

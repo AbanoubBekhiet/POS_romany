@@ -133,16 +133,28 @@ Route::get('/app-storage/{id}/{filename}', function ($id, $filename) {
 
 Route::get('/settings-logo', function () {
     $logoPath = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
-    if (!$logoPath) abort(404);
+    if ($logoPath === 'none') abort(404);
 
-    $disk = \Illuminate\Support\Facades\Storage::disk('public');
-    if (!$disk->exists($logoPath)) abort(404);
+    if ($logoPath) {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        if ($disk->exists($logoPath)) {
+            $file = $disk->get($logoPath);
+            $mime = $disk->mimeType($logoPath);
 
-    $file = $disk->get($logoPath);
-    $mime = $disk->mimeType($logoPath);
+            return response($file, 200)
+                ->header('Content-Type', $mime)
+                ->header('Cache-Control', 'no-cache, private, must-revalidate');
+        }
+    }
 
-    return response($file, 200)
-        ->header('Content-Type', $mime)
-        ->header('Cache-Control', 'no-cache, private, must-revalidate');
+    if (file_exists(public_path('images/receipt-logo.png'))) {
+        $file = file_get_contents(public_path('images/receipt-logo.png'));
+        $mime = mime_content_type(public_path('images/receipt-logo.png')) ?: 'image/png';
+        return response($file, 200)
+            ->header('Content-Type', $mime)
+            ->header('Cache-Control', 'no-cache, private, must-revalidate');
+    }
+
+    abort(404);
 })->name('settings.logo');
 

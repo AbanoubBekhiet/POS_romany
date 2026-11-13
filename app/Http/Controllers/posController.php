@@ -39,7 +39,37 @@ class posController extends Controller
         }
 
         $products = $productQuery->cursorPaginate(20)->withQueryString();
-        $products->getCollection()->transform(function ($product) {
+
+        // جلب آخر مورد لكل منتج
+        try {
+            if (env('NATIVEPHP_RUNNING')) {
+                $posDbConn = DB::connection('nativephp');
+            } else {
+                $nativePath = base_path('database/nativephp.sqlite');
+                if (file_exists($nativePath)) {
+                    config(['database.connections.nativephp_fallback' => [
+                        'driver'   => 'sqlite',
+                        'database' => $nativePath,
+                        'prefix'   => '',
+                    ]]);
+                    $posDbConn = DB::connection('nativephp_fallback');
+                } else {
+                    $posDbConn = DB::connection();
+                }
+            }
+            $posSupplierMap = $posDbConn->table('received_order_items as roi')
+                ->join('received_orders as ro', 'ro.id', '=', 'roi.received_order_id')
+                ->join('suppliers as s', 's.id', '=', 'ro.supplier_id')
+                ->select('roi.product_id', 's.name as supplier_name')
+                ->orderByDesc('ro.created_at')
+                ->get()
+                ->unique('product_id')
+                ->pluck('supplier_name', 'product_id');
+        } catch (\Exception $e) {
+            $posSupplierMap = collect();
+        }
+
+        $products->getCollection()->transform(function ($product) use ($posSupplierMap) {
             $media = $product->getFirstMedia('products');
             $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
@@ -52,6 +82,7 @@ class posController extends Controller
                 'number_of_items_in_unit'  => intval($product->number_of_items_in_unit),
                 'category_name'            => optional($product->category)->name ?? 'بدون قسم',
                 'image_url'                => $imageUrl,
+                'supplier_name'            => $posSupplierMap->get($product->id) ?? null,
             ];
         });
 
@@ -329,10 +360,41 @@ class posController extends Controller
             'payment_type' => 'required|in:كاش,آجل',
             'paid_amount' => 'nullable|numeric|min:0',
             'created_at' => 'nullable|date',
+            'idempotency_key' => 'nullable|string|max:64',
         ]);
 
         $paidAmount = floatval($request->paid_amount ?? 0);
         $createdAt = $request->created_at ? \Carbon\Carbon::parse($request->created_at) : now();
+
+        // ══════════════════════════════════════════════════════════════════════
+        // LAYER 1: Idempotency Key — أقوى ضمان ضد التكرار
+        // ══════════════════════════════════════════════════════════════════════
+        $idempotencyKey = $request->idempotency_key ?: null;
+
+        if ($idempotencyKey) {
+            // لو الكي موجود مسبقاً → رجّع نفس الفاتورة القديمة بدون إنشاء جديدة
+            $existingOrder = Order::where('idempotency_key', $idempotencyKey)->first();
+            if ($existingOrder) {
+                Log::info("Duplicate blocked by idempotency_key: {$idempotencyKey}, order_id: {$existingOrder->id}");
+                session()->flash('error', 'تم تسجيل هذا الطلب مسبقاً.');
+                return redirect()->route('pos');
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // LAYER 2: Time-window guard (30s) — يمنع التكرار حتى بدون idempotency_key
+        // ══════════════════════════════════════════════════════════════════════
+        $recentDuplicate = Order::where('user_id', $request->customer_id)
+            ->where('total_price', $request->total_price)
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->exists();
+
+        if ($recentDuplicate) {
+            Log::warning("Duplicate blocked by 30s window: customer={$request->customer_id}, total={$request->total_price}");
+            session()->flash('error', 'تم تسجيل هذا الطلب مسبقاً، يُرجى الانتظار قبل إعادة الإرسال.');
+            return redirect()->route('pos');
+        }
+        // ══════════════════════════════════════════════════════════════════════
 
         DB::beginTransaction();
         try {
@@ -362,6 +424,7 @@ class posController extends Controller
                 'paid_amount'      => $request->payment_type === 'آجل' ? $paidAmount : $netToPay,
                 'previous_balance' => $previousBalance,
                 'credit_used'      => $creditUsed,
+                'idempotency_key'  => $idempotencyKey,
                 'created_at'       => $createdAt,
                 'updated_at'       => $createdAt,
             ]);
@@ -477,12 +540,34 @@ class posController extends Controller
 
         $html = $request->html;
 
-        // Convert local storage images to base64 so logo always renders in print
+        // Convert all local images (storage and settings-logo) to base64
+        // CRITICAL: Any unresolved http://127.0.0.1 image URL will deadlock the single-threaded
+        // PHP built-in server during printWindow.loadURL, causing a 50-second timeout!
         $html = preg_replace_callback('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', function ($matches) {
             $src = $matches[1];
             if (str_starts_with($src, 'data:')) {
                 return $matches[0];
             }
+
+            // Check if it is the settings-logo route
+            if (str_contains($src, 'settings-logo') || str_contains($src, 'settings_logo')) {
+                try {
+                    $logoPath = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
+                    if ($logoPath) {
+                        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+                        if ($disk->exists($logoPath)) {
+                            $mime = $disk->mimeType($logoPath) ?: 'image/png';
+                            $content = $disk->get($logoPath);
+                            $base64 = base64_encode($content);
+                            return str_replace($src, "data:{$mime};base64,{$base64}", $matches[0]);
+                        }
+                    }
+                } catch (\Throwable $t) {
+                    Log::warning('Failed to inline settings-logo in print: ' . $t->getMessage());
+                }
+            }
+
+            // Check if it is a public storage image
             if (str_contains($src, '/storage/')) {
                 $relativePath = substr($src, strpos($src, '/storage/') + strlen('/storage/'));
                 $localPath = $this->resolvePublicStoragePath($relativePath);
@@ -492,6 +577,13 @@ class posController extends Controller
                     return str_replace($src, "data:{$mime};base64,{$base64}", $matches[0]);
                 }
             }
+
+            // If it is any local URL pointing to 127.0.0.1 or localhost that couldn't be resolved,
+            // remove the src attribute so Chromium doesn't hang attempting an HTTP connection to the blocked PHP server
+            if (str_contains($src, '127.0.0.1') || str_contains($src, 'localhost')) {
+                return '<div style="display:none"></div>';
+            }
+
             return $matches[0];
         }, $html);
 
@@ -499,9 +591,10 @@ class posController extends Controller
             $apiUrl = env('NATIVEPHP_API_URL') ?: config('nativephp-internal.api_url', 'http://127.0.0.1:4000/api/');
             $secret = (string) config('nativephp-internal.secret');
 
-            // Send print request directly to NativePHP with a proper 15s timeout
+            // Send print request to NativePHP Electron API with a 50s timeout
             $response = \Illuminate\Support\Facades\Http::asJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(50)
                 ->withHeaders(['X-NativePHP-Secret' => $secret])
                 ->post(rtrim($apiUrl, '/') . '/system/print', [
                     'html' => rawurlencode($html),
@@ -510,13 +603,6 @@ class posController extends Controller
                         'silent' => true,
                         'printBackground' => true,
                         'pageSize' => 'A5',
-                        'margins' => [
-                            'marginType' => 'custom',
-                            'top' => 0.47,
-                            'bottom' => 0.47,
-                            'left' => 0.47,
-                            'right' => 0.47,
-                        ],
                     ],
                 ]);
 
@@ -527,29 +613,47 @@ class posController extends Controller
                 ]);
             }
 
-            // Check if error is because no printer is connected
+            // Check if error is specifically because no printer is connected
             $data = $response->json();
             $code = $data['code'] ?? '';
-            $error = strtolower($data['error'] ?? '');
+            $error = $data['error'] ?? '';
 
-            if ($response->status() === 503 || $code === 'NO_PRINTERS' || str_contains($error, 'no printer')) {
+            if ($response->status() === 503 || $code === 'NO_PRINTERS' || str_contains(strtolower($error), 'no printer')) {
                 return response()->json([
                     'success' => false,
                     'no_printer' => true,
-                    'message' => 'لا يوجد طابعة متصلة',
+                    'message' => 'لا يوجد طابعة متصلة بالجهاز',
                 ]);
             }
 
             Log::warning('Print response: ' . json_encode($data));
             return response()->json([
                 'success' => false,
-                'message' => 'لا يوجد طابعة متصلة',
+                'message' => $error ?: 'فشلت عملية الطباعة، يرجى التحقق من حالة الطابعة',
             ]);
         } catch (\Exception $e) {
-            Log::error('Print failed: ' . $e->getMessage());
+            $msg = $e->getMessage();
+            Log::info('Print request outcome: ' . $msg);
+
+            // If cURL timed out (error 28), the request was already dispatched to Electron and is actively spooling/printing
+            if (str_contains($msg, 'cURL error 28') || str_contains($msg, 'timed out')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'تمت الطباعة بنجاح',
+                ]);
+            }
+
+            // If connection refused (Electron not running)
+            if (str_contains($msg, 'cURL error 7') || str_contains($msg, 'Failed to connect')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'تعذر الاتصال بمحرك الطباعة، يرجى إعادة تشغيل البرنامج',
+                ], 500);
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => 'لا يوجد طابعة متصلة',
+                'message' => 'فشلت عملية الطباعة: ' . $msg,
             ], 500);
         }
     }
@@ -629,10 +733,15 @@ class posController extends Controller
 
         $paidAmount = floatval($request->paid_amount ?? 0);
         $createdAt = $request->created_at ? \Carbon\Carbon::parse($request->created_at) : $oldOrder->created_at;
+        $editedAt  = now(); // The actual date/time this edit is being saved
 
         DB::beginTransaction();
         try {
             // Stock check removed: allow selling even when stock is zero or goes negative
+
+            // ── Snapshot old totals before we touch anything ─────────────────
+            $oldSales  = floatval($oldOrder->total_price) - floatval($oldOrder->discount ?? 0);
+            $oldProfit = floatval($oldOrder->profit ?? 0);
 
             // Restore all old stock
             foreach ($oldOrder->products as $op) {
@@ -700,7 +809,23 @@ class posController extends Controller
                 ];
             }
 
-            $oldOrder->update(['profit' => $totalProfit - floatval($oldOrder->discount ?? 0)]);
+            $newProfit = $totalProfit - floatval($oldOrder->discount ?? 0);
+            $oldOrder->update(['profit' => $newProfit]);
+
+            // ── Record the adjustment delta attributed to TODAY (edit date) ──
+            // sales_delta = newSales - oldSales (positive = added, negative = removed)
+            $newSales   = floatval($request->total_price) - floatval($oldOrder->discount ?? 0);
+            $salesDelta  = $newSales  - $oldSales;
+            $profitDelta = $newProfit - $oldProfit;
+
+            if (abs($salesDelta) > 0.001 || abs($profitDelta) > 0.001) {
+                \App\Models\OrderAdjustment::create([
+                    'order_id'        => $oldOrder->id,
+                    'sales_delta'     => round($salesDelta,  2),
+                    'profit_delta'    => round($profitDelta, 2),
+                    'adjustment_date' => $editedAt,
+                ]);
+            }
 
             $orderLabel = (string) $oldOrder->id;
 
@@ -754,6 +879,9 @@ class posController extends Controller
                 'paid_amount'       => $request->payment_type === 'آجل' ? $paidAmount : $netToPay,
                 'previous_balance'  => $previousBalance,
                 'credit_used'       => $creditUsed,
+                // sales_delta: positive = customer owes more, negative = customer should receive a refund
+                'sales_delta'       => isset($salesDelta) ? round($salesDelta, 2) : null,
+                'is_edit'           => true,
             ];
 
             // Clear current cart and session

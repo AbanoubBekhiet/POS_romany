@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\OrderReturn;
+use App\Models\OrderAdjustment;
 use App\Models\Product;
 use App\Models\CustomerTransaction;
 use Inertia\Inertia;
@@ -49,7 +50,7 @@ class OrdersController extends Controller
      */
     public function show($id)
     {
-        $order = Order::with(['user.profile', 'products', 'returns.product'])->findOrFail($id);
+        $order = Order::with(['user.profile', 'products', 'returns.product', 'adjustments'])->findOrFail($id);
 
         return response()->json([
             'order' => $this->formatOrder($order, true),
@@ -337,6 +338,21 @@ class OrdersController extends Controller
                 'reason'        => $r->reason,
                 'date'          => $r->created_at?->format('d M Y'),
             ])->values()->toArray();
+
+            // تعديلات الفاتورة (زيادة أو نقص بعد التعديل)
+            $adjustments = $order->relationLoaded('adjustments')
+                ? $order->adjustments
+                : $order->adjustments()->orderBy('adjustment_date')->get();
+
+            if ($adjustments->isNotEmpty()) {
+                $base['adjustments'] = $adjustments->map(fn($a) => [
+                    'sales_delta'       => round(floatval($a->sales_delta), 2),
+                    'profit_delta'      => round(floatval($a->profit_delta), 2),
+                    'adjustment_date'   => $a->adjustment_date
+                        ? \Carbon\Carbon::parse($a->adjustment_date)->locale('ar')->translatedFormat('Y-m-d g:i a')
+                        : '—',
+                ])->values()->toArray();
+            }
         }
 
         return $base;

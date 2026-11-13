@@ -15,17 +15,30 @@ class SettingsController extends Controller
         $receiptLogoVal = Setting::get('receipt_logo');
         $disk           = \Illuminate\Support\Facades\Storage::disk('public');
 
-        $version = ($receiptLogoVal && $disk->exists($receiptLogoVal))
-            ? $disk->lastModified($receiptLogoVal)
-            : time();
-
-        $receiptLogoUrl = $receiptLogoVal ? route('settings.logo') . '?v=' . $version : null;
-
+        $receiptLogoUrl = null;
         $receiptLogoBase64 = null;
-        if ($receiptLogoVal && $disk->exists($receiptLogoVal)) {
+        $isStaticLogo = false;
+
+        if ($receiptLogoVal === 'none') {
+            // User explicitly removed the logo
+            $receiptLogoUrl = null;
+            $receiptLogoBase64 = null;
+        } elseif ($receiptLogoVal && $disk->exists($receiptLogoVal)) {
+            // User uploaded a custom logo
+            $version = $disk->lastModified($receiptLogoVal);
+            $receiptLogoUrl = route('settings.logo') . '?v=' . $version;
             $mime = $disk->mimeType($receiptLogoVal);
             $content = $disk->get($receiptLogoVal);
             $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
+        } elseif (file_exists(public_path('images/receipt-logo.png'))) {
+            // Default permanent static logo
+            $staticPath = public_path('images/receipt-logo.png');
+            $version = filemtime($staticPath);
+            $mime = mime_content_type($staticPath) ?: 'image/png';
+            $content = file_get_contents($staticPath);
+            $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
+            $receiptLogoUrl = '/images/receipt-logo.png?v=' . $version;
+            $isStaticLogo = true;
         }
 
         $phone1         = Setting::get('phone1', '');
@@ -36,6 +49,7 @@ class SettingsController extends Controller
                 'receipt_name'        => $receiptName,
                 'receipt_logo_url'    => $receiptLogoUrl,
                 'receipt_logo_base64' => $receiptLogoBase64,
+                'is_static_logo'      => $isStaticLogo,
 
                 'phone1'              => $phone1,
                 'phone2'              => $phone2,
@@ -64,18 +78,25 @@ class SettingsController extends Controller
         if ($request->hasFile('receipt_logo')) {
             // Delete old logo file
             $oldLogo = Setting::get('receipt_logo');
-            if ($oldLogo && Storage::disk('public')->exists($oldLogo)) {
+            if ($oldLogo && $oldLogo !== 'none' && Storage::disk('public')->exists($oldLogo)) {
                 Storage::disk('public')->delete($oldLogo);
             }
             $path = $request->file('receipt_logo')->store('settings', 'public');
             Setting::set('receipt_logo', $path);
-        } elseif ($request->input('remove_logo') == '1') {
-            // Explicitly remove logo
+        } elseif ($request->input('reset_default_logo') == '1') {
+            // Reset to default static logo
             $oldLogo = Setting::get('receipt_logo');
-            if ($oldLogo && Storage::disk('public')->exists($oldLogo)) {
+            if ($oldLogo && $oldLogo !== 'none' && Storage::disk('public')->exists($oldLogo)) {
                 Storage::disk('public')->delete($oldLogo);
             }
             Setting::set('receipt_logo', '');
+        } elseif ($request->input('remove_logo') == '1') {
+            // Explicitly remove logo
+            $oldLogo = Setting::get('receipt_logo');
+            if ($oldLogo && $oldLogo !== 'none' && Storage::disk('public')->exists($oldLogo)) {
+                Storage::disk('public')->delete($oldLogo);
+            }
+            Setting::set('receipt_logo', 'none');
         }
 
         return redirect()->route('settings')->with('success', 'تم حفظ الإعدادات بنجاح');

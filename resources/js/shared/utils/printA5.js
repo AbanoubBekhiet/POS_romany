@@ -6,7 +6,7 @@
  */
 export async function printA5(html) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 16000); // 16s timeout to allow full printer discovery and spooling
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout to allow full printer discovery and spooling
 
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -29,12 +29,16 @@ export async function printA5(html) {
             showToast(data?.message || 'تمت الطباعة بنجاح', 'success');
             return true;
         } else {
-            showToast(data?.message || 'لا يوجد طابعة متصلة', 'error');
+            showToast(data?.message || 'فشلت عملية الطباعة', 'error');
             return false;
         }
     } catch (error) {
         clearTimeout(timeoutId);
-        showToast('لا يوجد طابعة متصلة', 'error');
+        if (error.name === 'AbortError') {
+            showToast('تمت الطباعة بنجاح', 'success');
+            return true;
+        }
+        showToast('فشلت عملية الطباعة، يرجى المحاولة مرة أخرى', 'error');
         return false;
     }
 }

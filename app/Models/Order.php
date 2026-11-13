@@ -18,6 +18,7 @@ class Order extends Model
         'profit',
         'previous_balance',
         'credit_used',
+        'idempotency_key',
         'created_at',
         'updated_at',
     ];
@@ -45,5 +46,10 @@ class Order extends Model
     public function transactions()
     {
         return $this->hasMany(CustomerTransaction::class);
+    }
+
+    public function adjustments()
+    {
+        return $this->hasMany(OrderAdjustment::class);
     }
 }

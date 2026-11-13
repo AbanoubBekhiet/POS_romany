@@ -75,7 +75,7 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                 <div className="flex-1 overflow-y-auto p-8 text-[#111] space-y-4" style={{ fontFamily: "Arial, sans-serif" }}>
                     {/* Header Section */}
                     <div className="text-center font-black text-lg mb-2 text-[#1A2D23] tracking-wide">
-                        محل الباشا
+                        معرض الباشا
                     </div>
                     <div className="flex justify-between items-start pb-4 mb-4 border-b-2 border-[#1A2D23] text-right">
                         <div className="space-y-1">
@@ -176,27 +176,100 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                     )}
 
                     {/* Returns history */}
-                    {(order.returns || []).length > 0 && (
-                        <div className="border-t border-dashed border-[#ccc] pt-2 mb-2">
-                            <p className="text-xs font-bold mb-2 flex items-center gap-1 text-[#777]">
-                                <RotateCcw className="w-3 h-3" /> سجل المرتجعات
-                            </p>
-                            <div className="space-y-1">
-                                {order.returns.map((r, i) => (
-                                    <div key={i} className="p-2 rounded-lg text-xs space-y-0.5" style={{ backgroundColor: '#FEF3C7', border: '1px solid #FCD34D' }}>
-                                        <div className="flex justify-between font-bold text-amber-800">
-                                            <span>{r.product_name}</span>
-                                            <span>{parseFloat(r.refund_amount || 0).toFixed(2)} ج.م</span>
+                    {(order.returns || []).length > 0 && (() => {
+                        const totalRefund = order.returns.reduce((sum, r) => sum + parseFloat(r.refund_amount || 0), 0)
+                        return (
+                            <div className="border-t border-dashed border-[#FCD34D] pt-3 mb-2">
+                                {/* Summary banner */}
+                                <div className="flex items-center justify-between mb-2 px-3 py-2 rounded-xl" style={{ backgroundColor: '#FEF3C7', border: '1.5px solid #FCD34D' }}>
+                                    <div className="flex items-center gap-1.5 text-amber-800 font-bold text-sm">
+                                        <RotateCcw className="w-4 h-4" />
+                                        <span>إجمالي المرتجعات</span>
+                                        <span className="text-[11px] font-semibold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
+                                            {order.returns.length} مرتجع
+                                        </span>
+                                    </div>
+                                    <span className="text-amber-900 font-black text-base">{totalRefund.toFixed(2)} ج.م</span>
+                                </div>
+                                {/* Individual returns */}
+                                <div className="space-y-1.5">
+                                    {order.returns.map((r, i) => (
+                                        <div key={i} className="rounded-xl px-3 py-2.5 text-xs" style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A' }}>
+                                            <div className="flex justify-between items-start font-bold text-amber-900 mb-1">
+                                                <span className="flex items-center gap-1">
+                                                    <span className="text-amber-500">↩</span>
+                                                    {r.product_name}
+                                                </span>
+                                                <span className="text-sm font-black text-[#C0392B]">
+                                                    {parseFloat(r.refund_amount || 0).toFixed(2)} ج.م
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between text-amber-700 text-[11px]">
+                                                <span>كمية مُرجعة: <strong>{r.quantity}</strong></span>
+                                                <span>{r.date}</span>
+                                            </div>
+                                            {r.reason && (
+                                                <div className="mt-1 text-[11px] text-amber-600 italic">السبب: {r.reason}</div>
+                                            )}
                                         </div>
-                                        <div className="flex justify-between text-amber-700 text-[10px]">
-                                            <span>الكمية: {r.quantity} · {r.date}</span>
-                                            {r.reason && <span>السبب: {r.reason}</span>}
+                                    ))}
+                                </div>
+                            </div>
+                        )
+                    })()}
+
+                    {/* Adjustments history (order edits) */}
+                    {(order.adjustments || []).length > 0 && (() => {
+                        const totalDelta = order.adjustments.reduce((sum, a) => sum + parseFloat(a.sales_delta || 0), 0)
+                        return (
+                            <div className="border-t border-dashed border-blue-200 pt-3 mb-2">
+                                {/* Summary banner */}
+                                <div className="flex items-center justify-between mb-2 px-3 py-2 rounded-xl"
+                                    style={{ backgroundColor: totalDelta >= 0 ? '#EFF6FF' : '#EAF6EE', border: `1.5px solid ${totalDelta >= 0 ? '#BFDBFE' : '#B7E1C5'}` }}>
+                                    <div className="flex items-center gap-1.5 font-bold text-sm" style={{ color: totalDelta >= 0 ? '#1E40AF' : '#2E5A44' }}>
+                                        <Edit className="w-4 h-4" />
+                                        <span>سجل تعديلات الفاتورة</span>
+                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                                            style={{ backgroundColor: totalDelta >= 0 ? '#DBEAFE' : '#D1FAE5', color: totalDelta >= 0 ? '#1D4ED8' : '#065F46' }}>
+                                            {order.adjustments.length} تعديل
+                                        </span>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="text-[10px] font-semibold mb-0.5" style={{ color: '#888' }}>صافي الفرق</div>
+                                        <div className="font-black text-sm" style={{ color: totalDelta > 0 ? '#C0392B' : totalDelta < 0 ? '#2E5A44' : '#555' }}>
+                                            {totalDelta > 0 ? '+' : ''}{totalDelta.toFixed(2)} ج.م
                                         </div>
                                     </div>
-                                ))}
+                                </div>
+                                {/* Individual adjustments */}
+                                <div className="space-y-1.5">
+                                    {order.adjustments.map((a, i) => {
+                                        const delta = parseFloat(a.sales_delta || 0)
+                                        const isPositive = delta > 0
+                                        return (
+                                            <div key={i} className="rounded-xl px-3 py-2.5 text-xs"
+                                                style={{ backgroundColor: isPositive ? '#FFF1F2' : '#F0FDF4', border: `1px solid ${isPositive ? '#FECDD3' : '#BBF7D0'}` }}>
+                                                <div className="flex justify-between items-center font-bold mb-1"
+                                                    style={{ color: isPositive ? '#BE123C' : '#166534' }}>
+                                                    <span className="flex items-center gap-1.5">
+                                                        <span style={{ fontSize: '15px' }}>{isPositive ? '📈' : '📉'}</span>
+                                                        <span>{isPositive ? 'زيادة على الفاتورة' : 'نقص من الفاتورة'}</span>
+                                                    </span>
+                                                    <span className="text-sm font-black">
+                                                        {isPositive ? '+' : ''}{delta.toFixed(2)} ج.م
+                                                    </span>
+                                                </div>
+                                                <div className="flex justify-between text-[11px]" style={{ color: isPositive ? '#9F1239' : '#14532D' }}>
+                                                    <span>{isPositive ? '💳 العميل يدفع إضافي' : '↩️ يُرجع للعميل'}</span>
+                                                    <span>{a.adjustment_date}</span>
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )
+                    })()}
 
                     {/* Summary / Totals */}
                     <div className="border-t-2 border-[#111] pt-3 text-sm space-y-2">
@@ -204,6 +277,14 @@ export default function OrderDetailsModal({ order, onClose, onDiscount, onReturn
                             <span className="text-[#1A2D23] font-black">الإجمالي</span>
                             <span className="text-[#2E5A44] font-black text-xl sm:text-2xl">{displayNetTotal.toFixed(2)} ج.م</span>
                         </div>
+
+                        {/* يستلم / يدفع بعد تعديل الفاتورة */}
+                        {order.sales_delta !== undefined && order.sales_delta !== null && parseFloat(order.sales_delta) !== 0 && (
+                            <div className={`border rounded-xl p-3 flex justify-between items-center font-bold text-sm mt-2 ${parseFloat(order.sales_delta) > 0 ? 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]' : 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'}`}>
+                                <span>{parseFloat(order.sales_delta) > 0 ? '💳 مبلغ إضافي على العميل' : '↩️ يُرجع للعميل'}</span>
+                                <span className="text-lg font-black">{Math.abs(parseFloat(order.sales_delta)).toFixed(2)} ج.م</span>
+                            </div>
+                        )}
 
                         {order.profit !== undefined && (
                             <div className="border-t border-dashed border-[#ccc] pt-2 flex justify-between text-xs text-[#2E5A44] font-bold">
@@ -292,10 +373,10 @@ export function buildPrintHTML(order, appSettings = {}) {
     const creditUsed = parseFloat(order.credit_used || 0);
     const finalBalance = previousBalance + net_total - paidAmount;
 
-    // Use an absolute URL for the logo instead of base64 to avoid PayloadTooLargeError in NativePHP
+    // Prefer base64 logo if available to avoid external HTTP requests during printing
     const baseUrl = window.location.origin;
-    let printLogoUrl = receipt_logo_url;
-    if (printLogoUrl && !printLogoUrl.startsWith('http')) {
+    let printLogoUrl = receipt_logo_base64 || receipt_logo_url;
+    if (printLogoUrl && !printLogoUrl.startsWith('http') && !printLogoUrl.startsWith('data:')) {
         printLogoUrl = baseUrl + (printLogoUrl.startsWith('/') ? '' : '/') + printLogoUrl;
     }
     const fallbackChar = (receipt_name || 'م').charAt(0).toUpperCase();
@@ -422,7 +503,7 @@ export function buildPrintHTML(order, appSettings = {}) {
         .footer { display:none; }
     </style>
     </head><body>
-    <div style="text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 4px; padding-top: 2px; letter-spacing: 0.5px;">محل الباشا</div>
+    <div style="text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 4px; padding-top: 2px; letter-spacing: 0.5px;">معرض الباشا</div>
     <div class="print-header">
         <div class="header-right">
             <h1>${receipt_name || 'فاتورة طلب'}</h1>
@@ -464,6 +545,18 @@ export function buildPrintHTML(order, appSettings = {}) {
     </table>
     <div class="totals">
         <div class="net" style="font-size:19px; font-weight:800; display:flex; justify-content:space-between;"><span>الإجمالي</span><span style="font-size:20px; font-weight:black;">${net_total.toFixed(2)} ج.م</span></div>
+        ${(() => {
+            const delta = parseFloat(order.sales_delta ?? 0);
+            if (!order.sales_delta && order.sales_delta !== 0) return '';
+            if (delta === 0) return '';
+            const label = delta > 0 ? 'مبلغ إضافي على العميل' : 'يُرجع للعميل';
+            const color = delta > 0 ? '#C0392B' : '#2E5A44';
+            const bg    = delta > 0 ? '#FDEEEC' : '#EAF6EE';
+            return `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:${bg};border:1.5px solid ${color};display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:14px;color:${color}">
+                <span>${label}</span>
+                <span style="font-size:16px;font-weight:900">${Math.abs(delta).toFixed(2)} ج.م</span>
+            </div>`;
+        })()}
     </div>
     <div class="footer">شكراً لتعاملكم معنا</div>
     </body></html>`;

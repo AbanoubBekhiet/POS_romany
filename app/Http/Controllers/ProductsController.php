@@ -9,6 +9,7 @@ use App\Models\Setting;
 use Inertia\Inertia;
 use App\Imports\SimpleArrayImport;
 use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\DB;
 
 class ProductsController extends Controller
 {
@@ -31,7 +32,38 @@ class ProductsController extends Controller
         
         $paginator = $query->latest()->simplePaginate(18);
         
-        $products = collect($paginator->items())->map(function($product) {
+        // جلب آخر مورد لكل منتج
+        try {
+            // في وضع NativePHP نستخدم الـ connection المخصص، وإلا نقرأ من database.sqlite الحالي
+            if (env('NATIVEPHP_RUNNING')) {
+                $dbConn = DB::connection('nativephp');
+            } else {
+                // في وضع dev: نحاول نقرأ من nativephp.sqlite مباشرة
+                $nativePath = base_path('database/nativephp.sqlite');
+                if (file_exists($nativePath)) {
+                    config(['database.connections.nativephp_fallback' => [
+                        'driver'   => 'sqlite',
+                        'database' => $nativePath,
+                        'prefix'   => '',
+                    ]]);
+                    $dbConn = DB::connection('nativephp_fallback');
+                } else {
+                    $dbConn = DB::connection();
+                }
+            }
+            $supplierMap = $dbConn->table('received_order_items as roi')
+                ->join('received_orders as ro', 'ro.id', '=', 'roi.received_order_id')
+                ->join('suppliers as s', 's.id', '=', 'ro.supplier_id')
+                ->select('roi.product_id', 's.name as supplier_name')
+                ->orderByDesc('ro.created_at')
+                ->get()
+                ->unique('product_id')
+                ->pluck('supplier_name', 'product_id');
+        } catch (\Exception $e) {
+            $supplierMap = collect();
+        }
+
+        $products = collect($paginator->items())->map(function($product) use ($supplierMap) {
             $media = $product->getFirstMedia('products');
             $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
@@ -46,6 +78,7 @@ class ProductsController extends Controller
                 'category_id'           => $product->category_id,
                 'category_name'         => $product->category ? $product->category->name : 'بدون قسم',
                 'image_url'             => $imageUrl,
+                'supplier_name'         => $supplierMap->get($product->id) ?? null,
             ];
         });
         

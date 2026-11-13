@@ -6,7 +6,7 @@ import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
 import ExportModal from './components/ExportModal'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff, AlertTriangle } from 'lucide-react'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff, AlertTriangle, Truck } from 'lucide-react'
 
 export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], unitsList = [], filters = {} }) {
     const { flash } = usePage().props
@@ -335,6 +335,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 w-16">#</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">المنتج</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden sm:table-cell">القسم</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">المورد</th>
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">سعر البيع</th>
                                 {showCostPrice && <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">سعر التكلفة</th>}
                                 <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden md:table-cell">المخزون</th>
@@ -362,6 +363,16 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 text-sm text-[#7C7870] hidden sm:table-cell">{product.category_name}</td>
+                                    <td className="px-6 py-4 hidden lg:table-cell">
+                                        {product.supplier_name ? (
+                                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>
+                                                <Truck className="w-3 h-3" />
+                                                {product.supplier_name}
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-[#B8B5AE]">—</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 text-sm font-bold text-[#1A2D23]">{product.price.toFixed(2)}</td>
                                     {showCostPrice && (
                                         <td className="px-6 py-4 hidden lg:table-cell">

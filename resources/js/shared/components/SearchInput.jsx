@@ -1,10 +1,12 @@
 import { Search } from 'lucide-react'
+import { forwardRef } from 'react'
 
-export default function SearchInput({ placeholder = 'Search...', value, onChange, className = '' }) {
+const SearchInput = forwardRef(function SearchInput({ placeholder = 'Search...', value, onChange, className = '' }, ref) {
     return (
         <div className={`relative ${className}`}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: '#B8B5AE' }} />
             <input
+                ref={ref}
                 type="text"
                 placeholder={placeholder}
                 value={value}
@@ -26,4 +28,6 @@ export default function SearchInput({ placeholder = 'Search...', value, onChange
             />
         </div>
     )
-}
+})
+
+export default SearchInput

@@ -76,14 +76,17 @@ class StatisticsController extends Controller
         $todayProfit   = $this->profitInRange(today(), today());
         $todayOrders   = Order::whereDate('created_at', today())->count();
         $todayDiscount = $this->discountInRange(today(), today());
+        $todayReturns  = $this->returnsInRange(today(), today());
 
         $monthSales    = $this->salesInRange(now()->startOfMonth(), now()->endOfMonth());
         $monthProfit   = $this->profitInRange(now()->startOfMonth(), now()->endOfMonth());
         $monthDiscount = $this->discountInRange(now()->startOfMonth(), now()->endOfMonth());
+        $monthReturns  = $this->returnsInRange(now()->startOfMonth(), now()->endOfMonth());
 
         $rangeSales    = $this->salesInRange($from, $to);
         $rangeProfit   = $this->profitInRange($from, $to);
         $rangeDiscount = $this->discountInRange($from, $to);
+        $rangeReturns  = $this->returnsInRange($from, $to);
         $rangeOrders   = Order::whereBetween('created_at', [
             \Carbon\Carbon::parse($from)->startOfDay(),
             \Carbon\Carbon::parse($to)->endOfDay(),
@@ -96,11 +99,13 @@ class StatisticsController extends Controller
             $label      = $monthStart->locale('ar')->translatedFormat('F Y');
             $profit     = $this->profitInRange($monthStart, $monthEnd);
             $sales      = $this->salesInRange($monthStart, $monthEnd);
+            $returns    = $this->returnsInRange($monthStart, $monthEnd);
 
             $last12Months[] = [
-                'label'  => $label,
-                'profit' => $this->fmt($profit),
-                'sales'  => $this->fmt($sales),
+                'label'   => $label,
+                'profit'  => $this->fmt($profit),
+                'sales'   => $this->fmt($sales),
+                'returns' => $this->fmt($returns),
             ];
         }
 
@@ -111,11 +116,13 @@ class StatisticsController extends Controller
                 'profit'   => $this->fmt($todayProfit),
                 'orders'   => $todayOrders,
                 'discount' => $this->fmt($todayDiscount),
+                'returns'  => $this->fmt($todayReturns),
             ],
             'month' => [
                 'sales'    => $this->fmt($monthSales),
                 'profit'   => $this->fmt($monthProfit),
                 'discount' => $this->fmt($monthDiscount),
+                'returns'  => $this->fmt($monthReturns),
             ],
             'last_12_months' => $last12Months,
             'range' => [
@@ -123,6 +130,7 @@ class StatisticsController extends Controller
                 'profit'   => $this->fmt($rangeProfit),
                 'orders'   => $rangeOrders,
                 'discount' => $this->fmt($rangeDiscount),
+                'returns'  => $this->fmt($rangeReturns),
                 'from'     => $from,
                 'to'       => $to,
             ],
@@ -131,22 +139,36 @@ class StatisticsController extends Controller
 
     private function salesInRange($from, $to): float
     {
-        $gross = (float) Order::whereBetween('created_at', [
-            \Carbon\Carbon::parse($from)->startOfDay(),
-            \Carbon\Carbon::parse($to)->endOfDay(),
-        ])->selectRaw('SUM(total_price - COALESCE(discount,0)) as s')->value('s');
+        $start = \Carbon\Carbon::parse($from)->startOfDay();
+        $end   = \Carbon\Carbon::parse($to)->endOfDay();
 
-        // Subtract refund amounts from returns in this range
+        // For orders created in this range, use their ORIGINAL total (before any edits).
+        // original_sales = current total_price - SUM(all adjustment deltas ever applied to that order)
+        // This prevents double-counting: when updateOrder changes total_price AND writes an adjustment,
+        // we reverse the adjustment out of the original-day gross so it only appears on the edit day.
+        $gross = (float) DB::table('orders')
+            ->leftJoin(
+                DB::raw('(SELECT order_id, SUM(sales_delta) as total_delta FROM order_adjustments GROUP BY order_id) as adj'),
+                'adj.order_id', '=', 'orders.id'
+            )
+            ->whereBetween('orders.created_at', [$start, $end])
+            ->selectRaw('SUM((orders.total_price - COALESCE(adj.total_delta, 0)) - COALESCE(orders.discount, 0)) as s')
+            ->value('s');
+
+        // Subtract refund amounts from returns attributed to original order date
         $returns = (float) DB::table('order_returns')
             ->join('orders', 'orders.id', '=', 'order_returns.order_id')
-            ->whereBetween('orders.created_at', [
-                \Carbon\Carbon::parse($from)->startOfDay(),
-                \Carbon\Carbon::parse($to)->endOfDay(),
-            ])
+            ->whereBetween('orders.created_at', [$start, $end])
             ->selectRaw('SUM(COALESCE(order_returns.refund_amount, 0)) as r')
             ->value('r');
 
-        return $gross - $returns;
+        // Add edit-day adjustments (delta attributed to the day the edit was made, not original order day)
+        $adjustments = (float) DB::table('order_adjustments')
+            ->whereBetween('adjustment_date', [$start, $end])
+            ->selectRaw('SUM(sales_delta) as a')
+            ->value('a');
+
+        return $gross - $returns + $adjustments;
     }
 
     private function discountInRange($from, $to): float
@@ -159,18 +181,21 @@ class StatisticsController extends Controller
 
     private function profitInRange($from, $to): float
     {
-        // Base profit from all sold quantities
-        $grossProfit = (float) DB::table('products_orders')
-            ->join('orders', 'orders.id', '=', 'products_orders.order_id')
-            ->join('products', 'products.id', '=', 'products_orders.product_id')
-            ->whereBetween('orders.created_at', [
-                \Carbon\Carbon::parse($from)->startOfDay(),
-                \Carbon\Carbon::parse($to)->endOfDay(),
-            ])
-            ->selectRaw('SUM((products_orders.price - products.cost_price) * products_orders.quantity) as p')
+        $start = \Carbon\Carbon::parse($from)->startOfDay();
+        $end   = \Carbon\Carbon::parse($to)->endOfDay();
+
+        // For orders created in this range, use their ORIGINAL profit (before any edits).
+        // original_profit = current profit - SUM(all profit adjustment deltas ever applied to that order)
+        $grossProfit = (float) DB::table('orders')
+            ->leftJoin(
+                DB::raw('(SELECT order_id, SUM(profit_delta) as total_pdelta FROM order_adjustments GROUP BY order_id) as padj'),
+                'padj.order_id', '=', 'orders.id'
+            )
+            ->whereBetween('orders.created_at', [$start, $end])
+            ->selectRaw('SUM(orders.profit - COALESCE(padj.total_pdelta, 0)) as p')
             ->value('p');
 
-        // Subtract profit from returned items in the same date range
+        // Subtract profit lost to returns attributed to original order date
         $returnedProfit = (float) DB::table('order_returns')
             ->join('orders', 'orders.id', '=', 'order_returns.order_id')
             ->join('products_orders', function ($join) {
@@ -178,14 +203,31 @@ class StatisticsController extends Controller
                      ->on('products_orders.product_id', '=', 'order_returns.product_id');
             })
             ->join('products', 'products.id', '=', 'order_returns.product_id')
+            ->whereBetween('orders.created_at', [$start, $end])
+            ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')
+            ->value('rp');
+
+        // Add edit-day profit adjustments (attributed to the day the edit was made)
+        $adjustments = (float) DB::table('order_adjustments')
+            ->whereBetween('adjustment_date', [$start, $end])
+            ->selectRaw('SUM(profit_delta) as a')
+            ->value('a');
+
+        return $grossProfit - $returnedProfit + $adjustments;
+    }
+
+    private function returnsInRange($from, $to): float
+    {
+        // Returns are attributed to the original order's date (orders.created_at),
+        // not the date the return was recorded.
+        return (float) DB::table('order_returns')
+            ->join('orders', 'orders.id', '=', 'order_returns.order_id')
             ->whereBetween('orders.created_at', [
                 \Carbon\Carbon::parse($from)->startOfDay(),
                 \Carbon\Carbon::parse($to)->endOfDay(),
             ])
-            ->selectRaw('SUM((products_orders.price - products.cost_price) * order_returns.quantity) as rp')
-            ->value('rp');
-
-        return $grossProfit - $returnedProfit;
+            ->selectRaw('SUM(COALESCE(order_returns.refund_amount, 0)) as r')
+            ->value('r');
     }
 
     private function fmt(float $value): string

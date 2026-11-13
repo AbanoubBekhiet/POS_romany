@@ -65,9 +65,23 @@ export default function POSIndex({ products: paginationData, categories, custome
     const [showCart, setShowCart]                 = useState(false)
     const [isSaving, setIsSaving]                 = useState(false)
 
+    // Idempotency key — UUID جديد لكل فاتورة (يُمنع التكرار حتى لو ضُغط الزرار مرتين)
+    const idempotencyKeyRef = useRef(null)
+    const generateIdempotencyKey = () => {
+        const key = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
+        })
+        idempotencyKeyRef.current = key
+        return key
+    }
+
     // Receipt print preview state
     const [receipt, setReceipt]                   = useState(null)
     const [isPrinting, setIsPrinting]             = useState(false)
+
+    // Change/payment popup (shown for 10s after completing order)
+    const [changePopup, setChangePopup]           = useState(null)
 
     // Notification states
     const [notice, setNotice]                     = useState(null)
@@ -77,6 +91,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     const [displayedProducts, setDisplayedProducts] = useState([])
     const [productSearch, setProductSearch]        = useState({ query: '', category_id: '' })
     const loadMoreRef = useRef(null)
+    const searchInputRef = useRef(null)
 
     useEffect(() => {
         if (!paginationData) return
@@ -159,11 +174,60 @@ export default function POSIndex({ products: paginationData, categories, custome
         }
     }, [flash?.resumed_cart])
 
+    // ── Focus search input on mount ──────────────────────────────────────
+    useEffect(() => {
+        const t = setTimeout(() => searchInputRef.current?.focus(), 200)
+        return () => clearTimeout(t)
+    }, [])
+
     // Handle completed order flash (receipt)
     useEffect(() => {
         if (flash?.completed_order) {
-            setReceipt(flash.completed_order)
+            const order = flash.completed_order
+            setReceipt(order)
             clearCart()
+            // Reset idempotency key بعد نجاح الطلب — جاهز للطلب الجاي
+            idempotencyKeyRef.current = null
+
+            // Build change popup data
+            const salesDelta    = parseFloat(order.sales_delta ?? 0)
+            const netTotal      = parseFloat(order.net_total || order.total_price || 0)
+            const paidAmount    = parseFloat(order.paid_amount || 0)
+            const creditUsed    = parseFloat(order.credit_used || 0)
+            const paymentType   = order.payment_type || ''
+
+            let popupLines = []
+
+            if (order.is_edit && salesDelta !== 0) {
+                // This was an order edit — show delta
+                if (salesDelta > 0) {
+                    popupLines.push({ label: 'مبلغ إضافي على العميل', amount: salesDelta, color: '#C0392B', emoji: '💳' })
+                } else {
+                    popupLines.push({ label: 'يُرجع للعميل', amount: Math.abs(salesDelta), color: '#2E5A44', emoji: '↩️' })
+                }
+            } else if (paymentType === 'كاش') {
+                const remaining = netTotal - creditUsed - paidAmount
+                if (remaining > 0.005) {
+                    popupLines.push({ label: 'العميل يدفع', amount: remaining, color: '#C0392B', emoji: '💵' })
+                } else if (remaining < -0.005) {
+                    popupLines.push({ label: 'باقي للعميل', amount: Math.abs(remaining), color: '#2E5A44', emoji: '💚' })
+                } else {
+                    popupLines.push({ label: 'تم السداد بالكامل', amount: null, color: '#2E5A44', emoji: '✅' })
+                }
+            } else if (paymentType === 'آجل') {
+                if (paidAmount > 0) {
+                    popupLines.push({ label: 'المبلغ المدفوع الآن', amount: paidAmount, color: '#2E5A44', emoji: '💵' })
+                }
+                const remaining = netTotal - paidAmount
+                if (remaining > 0.005) {
+                    popupLines.push({ label: 'المتبقي (دين على العميل)', amount: remaining, color: '#C0392B', emoji: '📋' })
+                }
+            }
+
+            if (popupLines.length > 0) {
+                setChangePopup(popupLines)
+                setTimeout(() => setChangePopup(null), 10000)
+            }
         }
     }, [flash?.completed_order, defaultCustomer])
 
@@ -258,6 +322,8 @@ export default function POSIndex({ products: paginationData, categories, custome
             }
             return [...prev, { ...product, quantity: 1 }]
         })
+        // أرجع الـ focus على حقل البحث فوراً بعد اختيار أي منتج
+        setTimeout(() => searchInputRef.current?.focus(), 0)
     }
 
     const increment = (id) => {
@@ -376,6 +442,9 @@ export default function POSIndex({ products: paginationData, categories, custome
 
         const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
 
+        // إنشاء idempotency key جديد لكل طلب جديد (مش تعديل)
+        const ikey = edit_order ? null : generateIdempotencyKey()
+
         setIsSaving(true)
         const endpoint = edit_order ? `/pos/update-order/${edit_order.id}` : '/pos/complete-order';
         router.post(endpoint, {
@@ -389,6 +458,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             payment_type: paymentType,
             paid_amount: paymentType === 'آجل' ? paidAmount : 0,
             created_at: orderDate,
+            idempotency_key: ikey,
         }, {
             preserveState: true,
             preserveScroll: true,
@@ -560,6 +630,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                             placeholder="ابحث..."
                             value={productSearch.query}
                             onChange={(e) => setProductSearch({ ...productSearch, query: e.target.value })}
+                            ref={searchInputRef}
                         />
                         <CategoryFilter
                             categories={categories}
@@ -635,6 +706,36 @@ export default function POSIndex({ products: paginationData, categories, custome
                 </div>
             </div>
 
+            {/* ── Change / Payment Popup (10s auto-dismiss) ── */}
+            {changePopup && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 flex flex-col items-center gap-5 animate-[zoomIn_0.2s_ease-out]" dir="rtl">
+                        <div className="text-2xl font-black text-[#1A2D23] mb-1">تفاصيل الدفع</div>
+                        {changePopup.map((line, i) => (
+                            <div key={i} className="w-full text-center rounded-2xl py-5 px-4" style={{ backgroundColor: line.color === '#2E5A44' ? '#EAF6EE' : '#FDEEEC', border: `2px solid ${line.color}` }}>
+                                <div className="text-4xl mb-2">{line.emoji}</div>
+                                <div className="text-sm font-bold mb-1" style={{ color: line.color }}>{line.label}</div>
+                                {line.amount !== null ? (
+                                    <div className="text-5xl font-black" style={{ color: line.color }}>
+                                        {line.amount.toFixed(2)} <span className="text-2xl">ج.م</span>
+                                    </div>
+                                ) : (
+                                    <div className="text-3xl font-black" style={{ color: line.color }}>✓</div>
+                                )}
+                            </div>
+                        ))}
+                        <button
+                            onClick={() => { setChangePopup(null); setTimeout(() => searchInputRef.current?.focus(), 50) }}
+                            className="w-full py-3 rounded-xl font-bold text-sm text-white transition-all hover:opacity-90"
+                            style={{ backgroundColor: '#2E5A44' }}
+                        >
+                            إغلاق
+                        </button>
+                        <p className="text-xs text-[#9A978F]">سيُغلق تلقائياً خلال 10 ثواني</p>
+                    </div>
+                </div>
+            )}
+
             {/* ── Receipt Print Modal with Blurred Background ── */}
             {receipt && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A2D23]/40 backdrop-blur-md p-4 overflow-y-auto">
@@ -655,6 +756,9 @@ export default function POSIndex({ products: paginationData, categories, custome
                         <div className="p-8 overflow-y-auto max-h-[70vh] flex-1 text-[#111]" id="print-receipt-area" style={{ fontFamily: "Arial, sans-serif" }}>
 
                             {/* Header Section */}
+                            <div className="text-center font-black text-lg mb-2 text-[#1A2D23] tracking-wide">
+                                معرض الباشا
+                            </div>
                             <div className="flex justify-between items-start pb-4 mb-4 border-b-2 border-[#1A2D23] text-right">
                                 <div className="space-y-1">
                                     <h2 className="text-xl font-bold text-[#1A2D23]">

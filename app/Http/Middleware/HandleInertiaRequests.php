@@ -61,22 +61,34 @@ class HandleInertiaRequests extends Middleware
             $receiptLogoVal = \App\Models\Setting::where('key', 'receipt_logo')->value('value');
 
             $receiptLogoBase64 = null;
-            $version = time();
-            if ($receiptLogoVal) {
+            $receiptLogoUrl = null;
+
+            if ($receiptLogoVal === 'none') {
+                // User explicitly removed logo
+                $receiptLogoUrl = null;
+                $receiptLogoBase64 = null;
+            } elseif ($receiptLogoVal && \Illuminate\Support\Facades\Storage::disk('public')->exists($receiptLogoVal)) {
                 $disk = \Illuminate\Support\Facades\Storage::disk('public');
-                if ($disk->exists($receiptLogoVal)) {
-                    $version = $disk->lastModified($receiptLogoVal);
-                    $mime = $disk->mimeType($receiptLogoVal);
-                    $content = $disk->get($receiptLogoVal);
-                    $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
-                }
+                $version = $disk->lastModified($receiptLogoVal);
+                $mime = $disk->mimeType($receiptLogoVal);
+                $content = $disk->get($receiptLogoVal);
+                $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
+                $receiptLogoUrl = route('settings.logo') . '?v=' . $version;
+            } elseif (file_exists(public_path('images/receipt-logo.png'))) {
+                // Default static logo
+                $staticPath = public_path('images/receipt-logo.png');
+                $version = filemtime($staticPath);
+                $mime = mime_content_type($staticPath) ?: 'image/png';
+                $content = file_get_contents($staticPath);
+                $receiptLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode($content);
+                $receiptLogoUrl = '/images/receipt-logo.png?v=' . $version;
             }
 
             $phone1         = \App\Models\Setting::where('key', 'phone1')->value('value') ?? '';
             $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
             return [
                 'receipt_name'        => $receiptName,
-                'receipt_logo_url'    => $receiptLogoVal ? route('settings.logo') . '?v=' . $version : null,
+                'receipt_logo_url'    => $receiptLogoUrl,
                 'receipt_logo_base64' => $receiptLogoBase64,
 
                 'phone1'              => $phone1,

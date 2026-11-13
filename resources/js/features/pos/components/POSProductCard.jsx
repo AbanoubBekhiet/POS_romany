@@ -26,6 +26,11 @@ export default function POSProductCard({ product, onAdd }) {
                     ) : (
                         <span className="text-[10px] text-[#9A978F] bg-[#F4F3EF] px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap">{product.stock}</span>
                     )}
+                    {product.supplier_name && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-tight whitespace-nowrap" style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>
+                            🚚 {product.supplier_name}
+                        </span>
+                    )}
                 </div>
             </div>
 
