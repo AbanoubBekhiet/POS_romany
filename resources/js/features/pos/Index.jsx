@@ -4,13 +4,12 @@ import { router, usePage } from '@inertiajs/react'
 import { SearchInput } from '../../shared/components'
 import Cart from './components/Cart'
 import POSProductCard from './components/POSProductCard'
-import PendingCartsPanel from './components/PendingCartsPanel'
 import CategoryFilter from '../products/components/CategoryFilter'
-import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle } from 'lucide-react'
+import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 import { printA5 } from '../../shared/utils/printA5'
 
-export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order }) {
+export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order, recentOrders = [] }) {
     const { flash, appSettings } = usePage().props
 
     const defaultCustomer = customers?.find(c => c.name === 'بيع يومي') || null
@@ -65,8 +64,78 @@ export default function POSIndex({ products: paginationData, categories, custome
     const [showCart, setShowCart]                 = useState(false)
     const [isSaving, setIsSaving]                 = useState(false)
 
+    // ── Recent orders strip state ──────────────────────────────────────
+    const [orders, setOrders]                     = useState(recentOrders || [])
+    const [ordersOffset, setOrdersOffset]         = useState(0)
+    const ORDERS_PAGE_SIZE = 5
+    const ordersStripRef = useRef(null)
+
+    // Sync orders if prop changes (after page reload)
+    useEffect(() => { setOrders(recentOrders || []) }, [recentOrders])
+
+    const handleAutoSaveAndEdit = (order) => {
+        if (isSaving || edit_order?.id === order.id) return
+        if (order.has_returns) {
+            setNotice({ type: 'error', text: `الطلب #${order.id} يحتوي على مرتجع سابق ولا يمكن تعديله منعاً لتضارب الحسابات والمخزون` })
+            return
+        }
+
+        setIsSaving(true)
+        if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current)
+        if (abortControllerRef.current) abortControllerRef.current.abort()
+
+        router.post(`/pos/auto-save-and-edit/${order.id}`, {
+            cart_items: cart,
+            customer_id: selectedCustomer?.id || null,
+        }, {
+            preserveScroll: true,
+            onFinish: () => setIsSaving(false),
+            onError: () => setIsSaving(false),
+        })
+    }
+
+    const handleGoToOrders = () => {
+        if (isSaving) return
+        if (cart && cart.length > 0) {
+            setIsSaving(true)
+            axios.post('/pos/sync-cart', {
+                items: cart,
+                customer_id: selectedCustomer?.id || null
+            }).finally(() => {
+                router.visit('/orders', {
+                    onFinish: () => setIsSaving(false),
+                    onError: () => setIsSaving(false),
+                })
+            })
+        } else {
+            router.visit('/orders')
+        }
+    }
+
+    // ── Synchronize cart and customer when switching orders or entering/leaving edit mode ──
+    const currentOrderIdRef = useRef(edit_order?.id)
+
+    useEffect(() => {
+        if (currentOrderIdRef.current !== edit_order?.id) {
+            currentOrderIdRef.current = edit_order?.id
+
+            if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current)
+            if (abortControllerRef.current) abortControllerRef.current.abort()
+
+            // Reset React state immediately from the newly loaded server props
+            setCart(activeCart || [])
+            setSelectedCustomer(activeCustomer || defaultCustomer)
+
+            try {
+                localStorage.removeItem('pos_active_cart')
+                localStorage.removeItem('pos_active_customer')
+            } catch (e) {}
+        }
+    }, [edit_order?.id, activeCart, activeCustomer, defaultCustomer])
+
     // Idempotency key — UUID جديد لكل فاتورة (يُمنع التكرار حتى لو ضُغط الزرار مرتين)
     const idempotencyKeyRef = useRef(null)
+    const editIdempotencyKeyRef = useRef(null)
     const generateIdempotencyKey = () => {
         const key = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
             const r = Math.random() * 16 | 0
@@ -74,6 +143,16 @@ export default function POSIndex({ products: paginationData, categories, custome
         })
         idempotencyKeyRef.current = key
         return key
+    }
+    const generateEditIdempotencyKey = () => {
+        const key = 'edit-' + 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
+        })
+        if (!editIdempotencyKeyRef.current) {
+            editIdempotencyKeyRef.current = key
+        }
+        return editIdempotencyKeyRef.current
     }
 
     // Receipt print preview state
@@ -107,8 +186,13 @@ export default function POSIndex({ products: paginationData, categories, custome
     }, [paginationData])
 
     useEffect(() => {
+        if (isSaving) return
         setIsSearching(true)
         const timer = setTimeout(() => {
+            if (isSaving) {
+                setIsSearching(false)
+                return
+            }
             router.get(window.location.pathname, {
                 query: productSearch.query || undefined,
                 category_id: productSearch.category_id || undefined,
@@ -120,13 +204,13 @@ export default function POSIndex({ products: paginationData, categories, custome
             })
         }, 300)
         return () => clearTimeout(timer)
-    }, [productSearch.query, productSearch.category_id])
+    }, [productSearch.query, productSearch.category_id, isSaving])
 
     useEffect(() => {
-        if (!paginationData?.next_page_url || isSearching) return
+        if (!paginationData?.next_page_url || isSearching || isSaving) return
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting) {
+                if (entries[0].isIntersecting && !isSaving) {
                     router.get(paginationData.next_page_url, {
                         query: productSearch.query || undefined,
                         category_id: productSearch.category_id || undefined,
@@ -142,7 +226,7 @@ export default function POSIndex({ products: paginationData, categories, custome
         const el = loadMoreRef.current
         if (el) observer.observe(el)
         return () => { if (el) observer.unobserve(el) }
-    }, [paginationData?.next_page_url, isSearching, productSearch])
+    }, [paginationData?.next_page_url, isSearching, productSearch, isSaving])
 
     // ── Flash notifications handler ────────────────────────────────────
     useEffect(() => {
@@ -186,8 +270,9 @@ export default function POSIndex({ products: paginationData, categories, custome
             const order = flash.completed_order
             setReceipt(order)
             clearCart()
-            // Reset idempotency key بعد نجاح الطلب — جاهز للطلب الجاي
+            // Reset idempotency keys بعد نجاح الطلب — جاهز للطلب الجاي
             idempotencyKeyRef.current = null
+            editIdempotencyKeyRef.current = null
 
             // Build change popup data
             const salesDelta    = parseFloat(order.sales_delta ?? 0)
@@ -315,6 +400,7 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     // ── Cart manipulation ──────────────────────────────────────────────
     const addToCart = (product) => {
+        if (isSaving) return
         setCart(prev => {
             const existing = prev.find(i => i.id === product.id)
             if (existing) {
@@ -365,77 +451,6 @@ export default function POSIndex({ products: paginationData, categories, custome
         } catch (e) {}
     }
 
-    // ── Save current cart as pending (Inertia POST) ────────────────────
-    const handleSaveCart = (customer) => {
-        if (cart.length === 0 || isSaving) return
-
-        const total      = cart.reduce((s, i) => s + i.price * i.quantity, 0)
-        const items_count = cart.reduce((s, i) => s + i.quantity, 0)
-
-        setIsSaving(true)
-        router.post('/pos/pending-carts', {
-            customer_id: customer.id,
-            items: cart.map(item => ({
-                id: item.id,
-                quantity: item.quantity,
-                price: item.price
-            })),
-            total: parseFloat(total.toFixed(2)),
-            items_count,
-        }, {
-            preserveState: true,
-            preserveScroll: true,
-            only: ['pendingCarts', 'flash'],
-            onFinish: () => {
-                setIsSaving(false)
-                clearCart()
-            },
-        })
-    }
-
-    // ── Swap/Resume a pending cart ─────────────────────────────────────
-    const handleResume = (pendingCart) => {
-        const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
-        const items_count = cart.reduce((s, i) => s + i.quantity, 0)
-
-        if (cart.length > 0) {
-            if (!selectedCustomer) {
-                setNotice({ type: 'error', text: 'يرجى اختيار عميل أولاً لحفظ السلة الحالية كسلة معلقة قبل الاستبدال' })
-                return
-            }
-
-            // Sync swap: save current active cart to DB and resume the target pending cart
-            setIsSaving(true)
-            router.post('/pos/pending-carts/swap', {
-                resume_pending_cart_id: pendingCart.id,
-                customer_id: selectedCustomer.id,
-                items: cart.map(item => ({
-                    id: item.id,
-                    quantity: item.quantity,
-                    price: item.price
-                })),
-                total: parseFloat(total.toFixed(2)),
-                items_count,
-            }, {
-                preserveState: true,
-                preserveScroll: true,
-                only: ['pendingCarts', 'flash'],
-                onFinish: () => setIsSaving(false),
-            })
-        } else {
-            // Direct resume (active cart is empty): loads target and deletes from DB
-            setIsSaving(true)
-            router.post('/pos/pending-carts/swap', {
-                resume_pending_cart_id: pendingCart.id,
-            }, {
-                preserveState: true,
-                preserveScroll: true,
-                only: ['pendingCarts', 'flash'],
-                onFinish: () => setIsSaving(false),
-            })
-        }
-    }
-
     // ── Complete order (creates order, reduces stock) ─────────────────
     const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0, orderDate = null) => {
         if (cart.length === 0 || isSaving) return
@@ -444,6 +459,8 @@ export default function POSIndex({ products: paginationData, categories, custome
 
         // إنشاء idempotency key جديد لكل طلب جديد (مش تعديل)
         const ikey = edit_order ? null : generateIdempotencyKey()
+        // إنشاء edit idempotency key ثابت لنفس التعديل (مش بيتغير لو ضغط مرتين)
+        const editKey = edit_order ? generateEditIdempotencyKey() : null
 
         setIsSaving(true)
         const endpoint = edit_order ? `/pos/update-order/${edit_order.id}` : '/pos/complete-order';
@@ -459,10 +476,12 @@ export default function POSIndex({ products: paginationData, categories, custome
             paid_amount: paymentType === 'آجل' ? paidAmount : 0,
             created_at: orderDate,
             idempotency_key: ikey,
+            edit_idempotency_key: editKey,
         }, {
             preserveState: true,
             preserveScroll: true,
             onFinish: () => setIsSaving(false),
+            onError: () => setIsSaving(false),
         })
     }
 
@@ -562,48 +581,111 @@ export default function POSIndex({ products: paginationData, categories, custome
             `}} />
 
             {/* ── Header ── */}
-            <header className="flex items-center gap-3 px-4 sm:px-5 py-2.5 bg-white border-b border-[#EAE8E2] flex-shrink-0">
-                {/* Back button + title */}
-                <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                        onClick={() => router.visit('/')}
-                        className="p-1.5 rounded-lg hover:bg-[#FAF9F6] transition-colors border border-[#EAE8E2]"
-                    >
-                        <ArrowLeft className="w-4 h-4 text-[#5C5950]" />
-                    </button>
-                    <h1 className="text-sm font-bold text-[#1A2D23] font-serif whitespace-nowrap">شاشة المبيعات</h1>
-                </div>
-
-                {/* Pending carts horizontal strip */}
-                <div className="flex-1 min-w-0 flex items-center gap-2 overflow-hidden">
-                    <span className="text-[10px] font-semibold text-[#9A978F] whitespace-nowrap flex-shrink-0">معلقة:</span>
-                    <PendingCartsPanel onResume={handleResume} />
-                </div>
-
-                {/* Toast Notification */}
-                {notice && (
-                    <div className={`hidden md:flex flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm ${
-                        notice.type === 'success'
-                            ? 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'
-                            : 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]'
-                    }`}>
-                        {notice.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                        {notice.text}
+            <header className="flex flex-col bg-white border-b border-[#EAE8E2] flex-shrink-0">
+                {/* Top bar */}
+                <div className="flex items-center gap-3 px-4 sm:px-5 py-2 border-b border-[#F0EDE8]">
+                    {/* Back button + title */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                        <button
+                            onClick={() => router.visit('/')}
+                            className="p-1.5 rounded-lg hover:bg-[#FAF9F6] transition-colors border border-[#EAE8E2]"
+                        >
+                            <ArrowLeft className="w-4 h-4 text-[#5C5950]" />
+                        </button>
+                        <h1 className="text-sm font-bold text-[#1A2D23] font-serif whitespace-nowrap">شاشة المبيعات</h1>
                     </div>
-                )}
 
-                {/* Mobile cart toggle */}
-                <button
-                    onClick={() => setShowCart(!showCart)}
-                    className="lg:hidden flex-shrink-0 relative p-2 rounded-lg bg-[#D5E6DC] text-[#2E5A44] border border-[#ADCBBB]"
-                >
-                    <span className="text-xs font-bold">السلة</span>
-                    {cartItemCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2E5A44] text-white text-[9px] font-bold flex items-center justify-center">
-                            {cartItemCount}
+                    <div className="flex-1" />
+
+                    {/* View All Orders Button */}
+                    <button
+                        onClick={handleGoToOrders}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EAE8E2] bg-white hover:bg-[#FAF9F6] text-xs font-bold text-[#1A2D23] transition-colors shadow-sm flex-shrink-0"
+                        title="فتح صفحة جميع الطلبات"
+                    >
+                        <FileText className="w-3.5 h-3.5 text-[#2E5A44]" />
+                        <span>كل الطلبات</span>
+                    </button>
+
+                    {/* Toast Notification */}
+                    {notice && (
+                        <div className={`hidden md:flex flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm ${
+                            notice.type === 'success'
+                                ? 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'
+                                : 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]'
+                        }`}>
+                            {notice.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                            {notice.text}
+                        </div>
+                    )}
+
+                    {/* Mobile cart toggle */}
+                    <button
+                        onClick={() => setShowCart(!showCart)}
+                        className="lg:hidden flex-shrink-0 relative p-2 rounded-lg bg-[#D5E6DC] text-[#2E5A44] border border-[#ADCBBB]"
+                    >
+                        <span className="text-xs font-bold">السلة</span>
+                        {cartItemCount > 0 && (
+                            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2E5A44] text-white text-[9px] font-bold flex items-center justify-center">
+                                {cartItemCount}
                         </span>
                     )}
                 </button>
+            </div>
+
+                {/* ── Orders strip ── */}
+                {orders.length > 0 && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 border-t border-[#F0EDE8] bg-[#FAFAF8]" dir="rtl">
+                        {/* Prev */}
+                        <button
+                            onClick={() => setOrdersOffset(o => Math.max(0, o - ORDERS_PAGE_SIZE))}
+                            disabled={ordersOffset === 0}
+                            className="flex-shrink-0 p-1.5 rounded-lg border border-[#EAE8E2] bg-white hover:bg-[#EEF4F1] disabled:opacity-25 transition-colors shadow-xs"
+                            title="الطلبات السابقة"
+                        >
+                            <ChevronRight className="w-4 h-4 text-[#5C5950]" />
+                        </button>
+
+                        {/* Orders slice filling full width */}
+                        <div className="grid grid-cols-5 gap-2 flex-1 min-w-0">
+                            {orders.slice(ordersOffset, ordersOffset + ORDERS_PAGE_SIZE).map(order => (
+                                <button
+                                    key={order.id}
+                                    onClick={() => handleAutoSaveAndEdit(order)}
+                                    disabled={isSaving || edit_order?.id === order.id}
+                                    title={order.has_returns ? `الطلب #${order.id} يحتوي على مرتجع سابق (لا يمكن تعديله)` : `${order.customer} — ${order.total.toFixed(2)} ج — ${order.created_at}`}
+                                    className={`flex items-center justify-between gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 disabled:opacity-60 min-w-0 overflow-hidden ${
+                                        order.has_returns
+                                            ? 'bg-[#FFF9F5] border-[#F2D7C7] text-[#9A6B50] hover:bg-[#FEEFE6]'
+                                            : edit_order?.id === order.id
+                                            ? 'bg-[#D5E6DC] border-[#2E5A44] text-[#2E5A44] shadow-xs ring-1 ring-[#2E5A44]'
+                                            : 'bg-white border-[#EAE8E2] text-[#1A2D23] hover:bg-[#EEF4F1] hover:border-[#ADCBBB] shadow-xs'
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                                        <span className="text-[#9A978F] font-semibold text-[11px]">#</span>
+                                        <span className="font-black text-xs text-[#1A2D23]">{order.id}</span>
+                                        {order.has_returns && (
+                                            <span className="text-[9px] bg-[#FDEEEC] text-[#C0392B] px-1 py-0.5 rounded border border-[#F5C2C0] whitespace-nowrap">مرتجع</span>
+                                        )}
+                                        <span className="text-[#5C5950] font-normal text-[11px] truncate">{order.customer}</span>
+                                    </div>
+                                    <span className="text-[#2E5A44] font-black text-xs whitespace-nowrap flex-shrink-0 mr-1">{order.total.toFixed(0)} ج</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Next */}
+                        <button
+                            onClick={() => setOrdersOffset(o => Math.min(orders.length - ORDERS_PAGE_SIZE, o + ORDERS_PAGE_SIZE))}
+                            disabled={ordersOffset + ORDERS_PAGE_SIZE >= orders.length}
+                            className="flex-shrink-0 p-1.5 rounded-lg border border-[#EAE8E2] bg-white hover:bg-[#EEF4F1] disabled:opacity-25 transition-colors shadow-xs"
+                            title="الطلبات التالية"
+                        >
+                            <ChevronLeft className="w-4 h-4 text-[#5C5950]" />
+                        </button>
+                    </div>
+                )}
             </header>
 
             {/* Mobile notification fallback */}
@@ -692,7 +774,6 @@ export default function POSIndex({ products: paginationData, categories, custome
                             onRemove={remove}
                             onPriceChange={changePrice}
                             onClear={clearCart}
-                            onSaveCart={handleSaveCart}
                             onCompleteOrder={handleCompleteOrder}
                             onPrintDraft={handlePrintDraft}
                             isPrinting={isPrinting}
@@ -705,6 +786,16 @@ export default function POSIndex({ products: paginationData, categories, custome
                     </div>
                 </div>
             </div>
+
+            {/* ── Saving / Switching Order Overlay (Race Condition Guard) ── */}
+            {isSaving && (
+                <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-white/70 backdrop-blur-[2px]" dir="rtl">
+                    <div className="w-10 h-10 border-4 border-[#2E5A44] border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs font-bold text-[#1A2D23] bg-white px-4 py-2 rounded-xl shadow-md border border-[#EAE8E2]">
+                        جاري معالجة الطلب وتحميل البيانات...
+                    </span>
+                </div>
+            )}
 
             {/* ── Change / Payment Popup (10s auto-dismiss) ── */}
             {changePopup && (

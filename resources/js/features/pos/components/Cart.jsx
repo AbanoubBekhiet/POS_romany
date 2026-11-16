@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { router } from '@inertiajs/react'
 import CartItem from './CartItem'
 import ConfirmDialog from '../../../shared/components/ConfirmDialog'
-import { Trash2, User, Pause, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
+import { Trash2, User, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -12,7 +12,6 @@ export default function Cart({
     onRemove,
     onPriceChange,
     onClear,
-    onSaveCart,
     onCompleteOrder,
     onPrintDraft,
     isPrinting,
@@ -64,18 +63,8 @@ export default function Cart({
         setCustomerSearch('')
     }
 
-    const handleSaveCart = () => {
-        if (!selectedCustomer) {
-            setErrorMessage('يجب اختيار عميل أولاً لحفظ السلة')
-            setSaveError(true)
-            setShowDropdown(true)
-            setTimeout(() => setSaveError(false), 3000)
-            return
-        }
-        onSaveCart?.(selectedCustomer)
-    }
-
     const handleCompleteOrder = () => {
+        if (isSaving) return
         if (!selectedCustomer) {
             setErrorMessage('يجب اختيار عميل أولاً لإتمام الطلب')
             setSaveError(true)
@@ -332,6 +321,27 @@ export default function Cart({
             {items.length > 0 && (
                 <div className="border-t border-[#EAE8E2] px-4 py-3 space-y-2">
 
+                    {/* ── Delta box (تعديل الطلب فقط) ── */}
+                    {edit_order && (() => {
+                        const originalTotal = parseFloat(edit_order.total || 0)
+                        const delta = total - originalTotal
+                        if (Math.abs(delta) < 0.01) return null
+                        const isMore = delta > 0
+                        return (
+                            <div
+                                className="rounded-xl px-3 py-2.5 flex items-center justify-between flex-row-reverse text-xs font-bold"
+                                style={{
+                                    backgroundColor: isMore ? '#FEF0EF' : '#EAF6EE',
+                                    border: `1.5px solid ${isMore ? '#E74C3C' : '#2E5A44'}`,
+                                    color: isMore ? '#C0392B' : '#1A5C3A',
+                                }}
+                            >
+                                <span>{isMore ? '💳 العميل يدفع إضافي' : '↩️ يُرجع للعميل'}</span>
+                                <span className="text-sm">{Math.abs(delta).toFixed(2)} ج</span>
+                            </div>
+                        )
+                    })()}
+
                     {/* Total row */}
                     <div className="flex items-center justify-between flex-row-reverse">
                         <span className="text-sm font-bold text-[#1A2D23]">الإجمالي الكلي</span>
@@ -383,18 +393,6 @@ export default function Cart({
                                 )}
                             </button>
                         </div>
-
-                        {/* Save Pending Cart Button */}
-                        {!edit_order && (
-                            <button
-                                onClick={handleSaveCart}
-                                disabled={isSaving}
-                                className="w-full flex items-center justify-center gap-2 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 active:scale-95 bg-[#FAF9F6] border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] disabled:opacity-60"
-                            >
-                                <Pause className={`w-3 h-3 ${isSaving ? 'animate-spin' : ''}`} />
-                                حفظ كسلة معلقة
-                            </button>
-                        )}
 
                         {/* Cancel Edit Button */}
                         {edit_order && (

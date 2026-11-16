@@ -141,6 +141,18 @@ class posController extends Controller
             'activeCart'     => $formattedActiveCart,
             'activeCustomer' => $activeCustomer,
             'edit_order'     => $editOrder,
+            'recentOrders'   => Order::with('user:id,name')
+                ->latest()
+                ->limit(50)
+                ->get()
+                ->map(fn($o) => [
+                    'id'           => $o->id,
+                    'customer'     => $o->user?->name ?? 'غير معروف',
+                    'total'        => floatval($o->total_price),
+                    'payment_type' => $o->payment_type,
+                    'created_at'   => $o->created_at?->format('Y-m-d H:i'),
+                    'has_returns'  => !empty($o->return_status),
+                ]),
         ]);
     }
 
@@ -657,62 +669,282 @@ class posController extends Controller
             ], 500);
         }
     }
-    public function editOrder($id)
+    /**
+     * Prepare an order for editing in the POS.
+     * Before loading the target order:
+     * - If the active cart was an edit of another order, save its modifications back to that order.
+     * - If the active cart was a new sale, auto-save it as a completed order.
+     * - No data loss occurs in either case!
+     */
+    public function editOrder(Request $request, $id)
     {
-        $order = Order::with('products', 'returns')->findOrFail($id);
+        $targetOrder = Order::with('products', 'returns')->findOrFail($id);
 
-        if ($order->return_status !== null && $order->returns->count() > 0) {
-            session()->flash('error', 'لا يمكن تعديل طلب يحتوي على مرتجعات.');
-            return redirect()->route('orders');
+        if ($targetOrder->return_status !== null && $targetOrder->returns->count() > 0) {
+            session()->flash('error', 'لا يمكن تعديل طلب يحتوي على مرتجعات سابقة حفاظاً على صحة الحسابات والمخزون.');
+            return redirect()->back();
         }
 
-        // Save active cart to pending if not empty
-        $activeCartItems = \App\Models\Cart::where('user_id', auth()->id())->get();
-        if ($activeCartItems->isNotEmpty()) {
-            $total = 0;
-            foreach ($activeCartItems as $item) {
-                $total += $item->total_price;
-            }
-            
-            $pendingCart = PendingCart::create([
-                'customer_id' => session('pos_active_customer_id'),
-                'total'       => $total,
-                'items_count' => $activeCartItems->count(),
-            ]);
+        // If user is already editing this exact order, simply go to POS
+        if (session('pos_edit_order_id') == $targetOrder->id) {
+            return redirect()->route('pos');
+        }
 
-            foreach ($activeCartItems as $item) {
-                PendingCartItem::create([
-                    'pending_cart_id' => $pendingCart->id,
-                    'product_id'      => $item->product_id,
-                    'quantity'        => $item->quantity,
-                    'price'           => $item->price,
-                    'total_price'     => $item->total_price,
-                ]);
+        DB::beginTransaction();
+        try {
+            // Check if cart items were passed directly in request (from frontend active cart)
+            $incomingItems = $request->input('cart_items');
+            $incomingCustomerId = $request->input('customer_id');
+
+            if (is_array($incomingItems) && count($incomingItems) > 0) {
+                $activeCartItems = collect($incomingItems)->map(function ($item) {
+                    $prod = Product::find($item['id']);
+                    return (object)[
+                        'product_id' => $item['id'],
+                        'quantity'   => floatval($item['quantity']),
+                        'price'      => floatval($item['price']),
+                        'product'    => $prod,
+                    ];
+                })->filter(fn($item) => $item->product !== null);
+
+                if ($incomingCustomerId) {
+                    session(['pos_active_customer_id' => $incomingCustomerId]);
+                }
+            } else {
+                $activeCartItems = \App\Models\Cart::with('product')->where('user_id', auth()->id())->get()
+                    ->filter(fn($item) => $item->product !== null);
             }
+
+            if ($activeCartItems->isNotEmpty()) {
+                $currentEditingOrderId = session('pos_edit_order_id');
+
+                if ($currentEditingOrderId && ($currentOrder = Order::with('products')->find($currentEditingOrderId))) {
+                    // ── Case 1: Current cart was an edit of another order -> update it! ──
+                    $this->performOrderUpdateFromCart($currentOrder, $activeCartItems);
+                    session()->flash('success', "تم حفظ تعديلات الطلب #{$currentOrder->id} وتحميل الطلب #{$targetOrder->id} للتعديل");
+                } else {
+                    // ── Case 2: Current cart was a new order -> save it as completed! ──
+                    $newOrder = $this->performOrderCreateFromCart($activeCartItems);
+                    if ($newOrder) {
+                        session()->flash('success', "تم حفظ السلة كطلب جديد #{$newOrder->id} وتحميل الطلب #{$targetOrder->id} للتعديل");
+                    }
+                }
+            }
+
+            // Clear active cart and load target order
             \App\Models\Cart::where('user_id', auth()->id())->delete();
-            session()->flash('success', 'تم حفظ السلة الحالية كمعلقة لفتح الطلب.');
-        }
 
-        // Fill active cart with order items
-        $insertData = [];
-        $now = now();
-        foreach ($order->products as $op) {
-            $insertData[] = [
-                'user_id'     => auth()->id(),
-                'product_id'  => $op->id,
-                'quantity'    => $op->pivot->quantity,
-                'price'       => $op->pivot->price,
-                'total_price' => $op->pivot->total_price,
-                'created_at'  => $now,
-                'updated_at'  => $now,
-            ];
-        }
-        \App\Models\Cart::insert($insertData);
+            $insertData = [];
+            $now = now();
+            foreach ($targetOrder->products as $op) {
+                $insertData[] = [
+                    'user_id'     => auth()->id(),
+                    'product_id'  => $op->id,
+                    'quantity'    => $op->pivot->quantity,
+                    'price'       => $op->pivot->price,
+                    'total_price' => $op->pivot->total_price,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ];
+            }
+            \App\Models\Cart::insert($insertData);
 
-        session(['pos_edit_order_id' => $order->id]);
-        session(['pos_active_customer_id' => $order->user_id]);
+            session(['pos_edit_order_id'      => $targetOrder->id]);
+            session(['pos_active_customer_id' => $targetOrder->user_id]);
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('editOrder failed: ' . $e->getMessage());
+            session()->flash('error', 'حدث خطأ أثناء تحميل الطلب: ' . $e->getMessage());
+        }
 
         return redirect()->route('pos');
+    }
+
+    /**
+     * Auto-save current cart and load target order for editing.
+     */
+    public function autoSaveAndEditOrder(Request $request, $id)
+    {
+        return $this->editOrder($request, $id);
+    }
+
+    /**
+     * Update an existing order with the modified items from the active cart.
+     */
+    protected function performOrderUpdateFromCart(Order $oldOrder, $cartItems): void
+    {
+        $oldSales  = floatval($oldOrder->total_price) - floatval($oldOrder->discount ?? 0);
+        $oldProfit = floatval($oldOrder->profit ?? 0);
+
+        // 1. Restore previous stock for old items
+        foreach ($oldOrder->products as $op) {
+            $op->increment('stock', $op->pivot->quantity);
+        }
+
+        // 2. Delete old transactions tied to this order
+        CustomerTransaction::where('order_id', $oldOrder->id)->delete();
+
+        // 3. Delete old pivot records
+        DB::table('products_orders')->where('order_id', $oldOrder->id)->delete();
+
+        // 4. Calculate new totals
+        $customerId = session('pos_active_customer_id') ?: $oldOrder->user_id;
+        $previousBalance = floatval(CustomerTransaction::where('user_id', $customerId)->sum('amount'));
+        $totalPrice = floatval($cartItems->sum(fn($i) => $i->price * $i->quantity));
+        $creditUsed = 0;
+
+        if ($previousBalance < 0) {
+            $creditUsed = min($totalPrice, abs($previousBalance));
+        }
+
+        $netToPay = $totalPrice - $creditUsed;
+        $paymentType = $oldOrder->payment_type ?: 'كاش';
+        $paidAmount = $paymentType === 'آجل' ? floatval($oldOrder->paid_amount) : $netToPay;
+
+        $oldOrder->update([
+            'user_id'          => $customerId,
+            'total_price'      => $totalPrice,
+            'payment_type'     => $paymentType,
+            'paid_amount'      => $paidAmount,
+            'previous_balance' => $previousBalance,
+            'credit_used'      => $creditUsed,
+            'updated_at'       => now(),
+        ]);
+
+        $totalProfit = 0;
+        foreach ($cartItems as $cartItem) {
+            DB::table('products_orders')->insert([
+                'order_id'    => $oldOrder->id,
+                'product_id'  => $cartItem->product_id,
+                'quantity'    => $cartItem->quantity,
+                'price'       => $cartItem->price,
+                'total_price' => $cartItem->price * $cartItem->quantity,
+                'created_at'  => $oldOrder->created_at,
+                'updated_at'  => now(),
+            ]);
+
+            $cartItem->product->decrement('stock', $cartItem->quantity);
+            $totalProfit += ($cartItem->price - floatval($cartItem->product->cost_price)) * $cartItem->quantity;
+        }
+
+        $newProfit = $totalProfit - floatval($oldOrder->discount ?? 0);
+        $oldOrder->update(['profit' => $newProfit]);
+
+        // 5. Record adjustment delta
+        $newSales = $totalPrice - floatval($oldOrder->discount ?? 0);
+        $salesDelta = $newSales - $oldSales;
+        $profitDelta = $newProfit - $oldProfit;
+
+        if (abs($salesDelta) > 0.001 || abs($profitDelta) > 0.001) {
+            \App\Models\OrderAdjustment::create([
+                'order_id'        => $oldOrder->id,
+                'sales_delta'     => round($salesDelta, 2),
+                'profit_delta'    => round($profitDelta, 2),
+                'adjustment_date' => now(),
+            ]);
+        }
+
+        // 6. Recreate transactions
+        $orderLabel = (string) $oldOrder->id;
+        if ($paymentType === 'كاش') {
+            if ($creditUsed > 0) {
+                CustomerTransaction::create([
+                    'user_id'     => $customerId,
+                    'order_id'    => $oldOrder->id,
+                    'amount'      => $creditUsed,
+                    'description' => 'استهلاك رصيد دائن سابق - تعديل طلب ' . $orderLabel,
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ]);
+            }
+        } else {
+            CustomerTransaction::create([
+                'user_id'     => $customerId,
+                'order_id'    => $oldOrder->id,
+                'amount'      => $totalPrice,
+                'description' => 'فاتورة آجل - تعديل طلب ' . $orderLabel,
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ]);
+
+            if ($paidAmount > 0) {
+                CustomerTransaction::create([
+                    'user_id'     => $customerId,
+                    'order_id'    => $oldOrder->id,
+                    'amount'      => -$paidAmount,
+                    'description' => 'دفعة جزئية عند الشراء - تعديل طلب ' . $orderLabel,
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Auto-save the active cart as a completed cash order.
+     */
+    protected function performOrderCreateFromCart($cartItems): ?Order
+    {
+        $customerId = session('pos_active_customer_id');
+        if (!$customerId) {
+            $defaultCustomer = User::where('name', 'بيع يومي')->first();
+            $customerId = $defaultCustomer?->id ?: 1;
+        }
+
+        $totalPrice = floatval($cartItems->sum(fn($i) => $i->price * $i->quantity));
+        $previousBalance = floatval(CustomerTransaction::where('user_id', $customerId)->sum('amount'));
+        $creditUsed = 0;
+        if ($previousBalance < 0) {
+            $creditUsed = min($totalPrice, abs($previousBalance));
+        }
+        $netToPay = $totalPrice - $creditUsed;
+
+        $firstItem = $cartItems->first();
+        $savedOrder = Order::create([
+            'user_id'          => $customerId,
+            'product_id'       => $firstItem->product_id,
+            'total_price'      => $totalPrice,
+            'status'           => 'completed',
+            'payment_type'     => 'كاش',
+            'paid_amount'      => $netToPay,
+            'previous_balance' => $previousBalance,
+            'credit_used'      => $creditUsed,
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+
+        $totalProfit = 0;
+        foreach ($cartItems as $cartItem) {
+            DB::table('products_orders')->insert([
+                'order_id'    => $savedOrder->id,
+                'product_id'  => $cartItem->product_id,
+                'quantity'    => $cartItem->quantity,
+                'price'       => $cartItem->price,
+                'total_price' => $cartItem->price * $cartItem->quantity,
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ]);
+
+            $cartItem->product->decrement('stock', $cartItem->quantity);
+            $totalProfit += ($cartItem->price - floatval($cartItem->product->cost_price)) * $cartItem->quantity;
+        }
+
+        $savedOrder->update(['profit' => $totalProfit]);
+
+        if ($creditUsed > 0) {
+            CustomerTransaction::create([
+                'user_id'     => $customerId,
+                'order_id'    => $savedOrder->id,
+                'amount'      => $creditUsed,
+                'description' => 'استهلاك رصيد دائن سابق - طلب ' . $savedOrder->id,
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ]);
+        }
+
+        return $savedOrder;
     }
 
     public function updateOrder(Request $request, $id)
@@ -727,7 +959,33 @@ class posController extends Controller
             'payment_type' => 'required|in:كاش,آجل',
             'paid_amount' => 'nullable|numeric|min:0',
             'created_at' => 'nullable|date',
+            'edit_idempotency_key' => 'nullable|string|max:64',
         ]);
+
+        // ══════════════════════════════════════════════════════════════════════
+        // LAYER 1: Edit Idempotency Key — يمنع تكرار نفس التعديل
+        // ══════════════════════════════════════════════════════════════════════
+        $editKey = $request->edit_idempotency_key ?: null;
+        if ($editKey) {
+            $alreadyEdited = \App\Models\OrderAdjustment::where('idempotency_key', $editKey)->exists();
+            if ($alreadyEdited) {
+                Log::info("Duplicate updateOrder blocked by edit_idempotency_key: {$editKey}, order_id: {$id}");
+                session()->flash('success', 'تم حفظ التعديل مسبقاً.');
+                return redirect()->route('pos');
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // LAYER 2: 30s time-window guard على التعديلات
+        // ══════════════════════════════════════════════════════════════════════
+        $recentEdit = \App\Models\OrderAdjustment::where('order_id', $id)
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->exists();
+        if ($recentEdit) {
+            Log::warning("Duplicate updateOrder blocked by 30s window: order_id={$id}");
+            session()->flash('success', 'تم حفظ التعديل مسبقاً.');
+            return redirect()->route('pos');
+        }
 
         $oldOrder = Order::with('products')->findOrFail($id);
 
@@ -824,6 +1082,7 @@ class posController extends Controller
                     'sales_delta'     => round($salesDelta,  2),
                     'profit_delta'    => round($profitDelta, 2),
                     'adjustment_date' => $editedAt,
+                    'idempotency_key' => $editKey,
                 ]);
             }
 

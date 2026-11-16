@@ -11,6 +11,7 @@ class OrderAdjustment extends Model
         'sales_delta',
         'profit_delta',
         'adjustment_date',
+        'idempotency_key',
     ];
 
     protected $casts = [

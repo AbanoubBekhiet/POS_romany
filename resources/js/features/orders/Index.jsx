@@ -9,7 +9,7 @@ import DiscountModal from './components/DiscountModal'
 import ReturnModal from './components/ReturnModal'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { printA5 } from '../../shared/utils/printA5'
-import { X, Trash2 } from 'lucide-react'
+import { X, Trash2, ShoppingCart } from 'lucide-react'
 
 
 export default function OrdersIndex({
@@ -173,8 +173,15 @@ export default function OrdersIndex({
             )}
 
             {/* Toolbar */}
-            <div className="flex justify-between items-center mb-6" dir="rtl">
+            <div className="flex justify-between items-center mb-6 gap-3 flex-wrap" dir="rtl">
                 <SearchInput placeholder="البحث عن الطلبات..." value={search} onChange={(e) => setSearch(e.target.value)} className="sm:w-72" />
+                <button
+                    onClick={() => router.visit('/pos')}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E5A44] hover:bg-[#244735] text-white text-xs font-bold transition-all active:scale-95 shadow-sm"
+                >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>العودة لشاشة البيع (POS)</span>
+                </button>
             </div>
 
             {/* Table */}

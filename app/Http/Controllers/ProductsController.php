@@ -180,7 +180,11 @@ class ProductsController extends Controller
         }
         
         session()->flash('success', 'تم تحديث المنتج بنجاح!');
-        return redirect()->route('products');
+        $params = array_filter([
+            'search'      => $request->input('_search'),
+            'category_id' => $request->input('_category_id'),
+        ]);
+        return redirect()->route('products', $params);
     }
 
     public function destroy($id){

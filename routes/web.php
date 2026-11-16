@@ -37,6 +37,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pos/clear-cart/{cartId}', [posController::class, 'clearCart'])->name('pos.clear-cart');
     Route::post('/pos/sync-cart', [posController::class, 'syncCart'])->name('pos.sync-cart');
     Route::get('/pos/edit-order/{id}', [posController::class, 'editOrder'])->name('pos.edit-order');
+    Route::post('/pos/auto-save-and-edit/{id}', [posController::class, 'autoSaveAndEditOrder'])->name('pos.auto-save-and-edit');
     Route::post('/pos/update-order/{id}', [posController::class, 'updateOrder'])->name('pos.update-order');
     Route::post('/pos/cancel-edit', [posController::class, 'cancelEdit'])->name('pos.cancel-edit');
 

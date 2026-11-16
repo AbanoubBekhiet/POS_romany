@@ -207,11 +207,29 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
             setError('price', 'سعر البيع لا يمكن أن يكون أقل من سعر التكلفة!')
             return
         }
-        post(`/products/${editingProduct.id}`, {
+        // استخدم router.post مع FormData عشان نضمن إرسال _search و _category_id
+        const formData = new FormData()
+        formData.append('_method', 'PUT')
+        formData.append('name', data.name)
+        formData.append('price', data.price)
+        formData.append('cost_price', data.cost_price || 0)
+        formData.append('stock', data.stock)
+        formData.append('unit', data.unit)
+        formData.append('number_of_items_in_unit', data.number_of_items_in_unit)
+        formData.append('category_id', data.category_id)
+        formData.append('description', data.description || '')
+        formData.append('_search', search || '')
+        formData.append('_category_id', selectedCategory !== 'all' ? selectedCategory : '')
+        if (data.image) formData.append('image', data.image)
+
+        router.post(`/products/${editingProduct.id}`, formData, {
             onSuccess: () => {
                 setEditingProduct(null)
                 reset()
                 setImagePreview(null)
+            },
+            onError: (errs) => {
+                Object.entries(errs).forEach(([k, v]) => setError(k, v))
             }
         })
     }
