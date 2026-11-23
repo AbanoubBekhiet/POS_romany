@@ -9,7 +9,7 @@ import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle, Chevro
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 import { printA5 } from '../../shared/utils/printA5'
 
-export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order, recentOrders = [] }) {
+export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order, recentOrders = [], completed_order }) {
     const { flash, appSettings } = usePage().props
 
     const defaultCustomer = customers?.find(c => c.name === 'بيع يومي') || null
@@ -63,6 +63,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     })
     const [showCart, setShowCart]                 = useState(false)
     const [isSaving, setIsSaving]                 = useState(false)
+    const isSavingRef = useRef(false) // synchronous lock — يمنع الـ double-click حتى قبل ما React يعمل re-render
 
     // ── Recent orders strip state ──────────────────────────────────────
     const [orders, setOrders]                     = useState(recentOrders || [])
@@ -74,12 +75,13 @@ export default function POSIndex({ products: paginationData, categories, custome
     useEffect(() => { setOrders(recentOrders || []) }, [recentOrders])
 
     const handleAutoSaveAndEdit = (order) => {
-        if (isSaving || edit_order?.id === order.id) return
+        if (isSaving || isSavingRef.current || edit_order?.id === order.id) return
         if (order.has_returns) {
             setNotice({ type: 'error', text: `الطلب #${order.id} يحتوي على مرتجع سابق ولا يمكن تعديله منعاً لتضارب الحسابات والمخزون` })
             return
         }
 
+        isSavingRef.current = true
         setIsSaving(true)
         if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current)
         if (abortControllerRef.current) abortControllerRef.current.abort()
@@ -89,8 +91,8 @@ export default function POSIndex({ products: paginationData, categories, custome
             customer_id: selectedCustomer?.id || null,
         }, {
             preserveScroll: true,
-            onFinish: () => setIsSaving(false),
-            onError: () => setIsSaving(false),
+            onFinish: () => { isSavingRef.current = false; setIsSaving(false) },
+            onError: () => { isSavingRef.current = false; setIsSaving(false) },
         })
     }
 
@@ -133,34 +135,57 @@ export default function POSIndex({ products: paginationData, categories, custome
         }
     }, [edit_order?.id, activeCart, activeCustomer, defaultCustomer])
 
-    // Idempotency key — UUID جديد لكل فاتورة (يُمنع التكرار حتى لو ضُغط الزرار مرتين)
+    // Idempotency key — يُمنع التكرار حتى لو ضُغط الزرار مرتين
+    // الـ key بيتعمل مرة واحدة وبيرجع نفسه لو اتنادى تاني — ده بيضمن إن الباكيند يكتشف التكرار
     const idempotencyKeyRef = useRef(null)
     const editIdempotencyKeyRef = useRef(null)
+    const _makeUUID = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
+    })
     const generateIdempotencyKey = () => {
-        const key = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-            const r = Math.random() * 16 | 0
-            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
-        })
-        idempotencyKeyRef.current = key
-        return key
+        // لو الـ key موجود بالفعل → رجّع نفسه (double-click protection)
+        if (idempotencyKeyRef.current) return idempotencyKeyRef.current
+        idempotencyKeyRef.current = _makeUUID()
+        return idempotencyKeyRef.current
     }
     const generateEditIdempotencyKey = () => {
-        const key = 'edit-' + 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-            const r = Math.random() * 16 | 0
-            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
-        })
-        if (!editIdempotencyKeyRef.current) {
-            editIdempotencyKeyRef.current = key
-        }
+        if (editIdempotencyKeyRef.current) return editIdempotencyKeyRef.current
+        editIdempotencyKeyRef.current = 'edit-' + _makeUUID()
         return editIdempotencyKeyRef.current
+    }
+    // إعادة تعيين الـ key بعد نجاح العملية (جاهز للطلب الجاي)
+    const resetIdempotencyKeys = () => {
+        idempotencyKeyRef.current = null
+        editIdempotencyKeyRef.current = null
     }
 
     // Receipt print preview state
     const [receipt, setReceipt]                   = useState(null)
     const [isPrinting, setIsPrinting]             = useState(false)
 
-    // Change/payment popup (shown for 10s after completing order)
+    // Change/payment popup (shown after completing or closing receipt preview)
     const [changePopup, setChangePopup]           = useState(null)
+    const [pendingChangePopup, setPendingChangePopup] = useState(null)
+    const changePopupTimeoutRef                   = useRef(null)
+
+    const showChangePopupNow = (lines) => {
+        if (!lines || lines.length === 0) return
+        if (changePopupTimeoutRef.current) clearTimeout(changePopupTimeoutRef.current)
+        setChangePopup(lines)
+        changePopupTimeoutRef.current = setTimeout(() => {
+            setChangePopup(null)
+            setTimeout(() => searchInputRef.current?.focus(), 50)
+        }, 10000)
+    }
+
+    const closeReceiptAndShowChange = () => {
+        setReceipt(null)
+        if (pendingChangePopup) {
+            showChangePopupNow(pendingChangePopup)
+            setPendingChangePopup(null)
+        }
+    }
 
     // Notification states
     const [notice, setNotice]                     = useState(null)
@@ -266,13 +291,12 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     // Handle completed order flash (receipt)
     useEffect(() => {
-        if (flash?.completed_order) {
-            const order = flash.completed_order
+        const order = completed_order || flash?.completed_order
+        if (order) {
             setReceipt(order)
             clearCart()
             // Reset idempotency keys بعد نجاح الطلب — جاهز للطلب الجاي
-            idempotencyKeyRef.current = null
-            editIdempotencyKeyRef.current = null
+            resetIdempotencyKeys()
 
             // Build change popup data
             const salesDelta    = parseFloat(order.sales_delta ?? 0)
@@ -283,38 +307,34 @@ export default function POSIndex({ products: paginationData, categories, custome
 
             let popupLines = []
 
-            if (order.is_edit && salesDelta !== 0) {
+            if (order.is_edit && Math.abs(salesDelta) > 0.001) {
                 // This was an order edit — show delta
                 if (salesDelta > 0) {
-                    popupLines.push({ label: 'مبلغ إضافي على العميل', amount: salesDelta, color: '#C0392B', emoji: '💳' })
+                    popupLines.push({ label: 'مبلغ إضافي مطلوب من العميل', amount: salesDelta, color: '#C0392B', emoji: '💳' })
                 } else {
-                    popupLines.push({ label: 'يُرجع للعميل', amount: Math.abs(salesDelta), color: '#2E5A44', emoji: '↩️' })
+                    popupLines.push({ label: 'مبلغ يُرجع للعميل', amount: Math.abs(salesDelta), color: '#2E5A44', emoji: '↩️' })
                 }
             } else if (paymentType === 'كاش') {
-                const remaining = netTotal - creditUsed - paidAmount
-                if (remaining > 0.005) {
-                    popupLines.push({ label: 'العميل يدفع', amount: remaining, color: '#C0392B', emoji: '💵' })
-                } else if (remaining < -0.005) {
-                    popupLines.push({ label: 'باقي للعميل', amount: Math.abs(remaining), color: '#2E5A44', emoji: '💚' })
-                } else {
-                    popupLines.push({ label: 'تم السداد بالكامل', amount: null, color: '#2E5A44', emoji: '✅' })
+                const toPay = netTotal - creditUsed
+                popupLines.push({ label: 'المطلوب من العميل (كاش)', amount: toPay, color: '#2E5A44', emoji: '💵' })
+                if (creditUsed > 0) {
+                    popupLines.push({ label: 'تم خصمه من رصيد دائن سابق', amount: creditUsed, color: '#5C5950', emoji: '💳' })
                 }
             } else if (paymentType === 'آجل') {
                 if (paidAmount > 0) {
-                    popupLines.push({ label: 'المبلغ المدفوع الآن', amount: paidAmount, color: '#2E5A44', emoji: '💵' })
+                    popupLines.push({ label: 'المبلغ المدفوع نقداً', amount: paidAmount, color: '#2E5A44', emoji: '💵' })
                 }
-                const remaining = netTotal - paidAmount
-                if (remaining > 0.005) {
-                    popupLines.push({ label: 'المتبقي (دين على العميل)', amount: remaining, color: '#C0392B', emoji: '📋' })
+                const remainingDebt = netTotal - paidAmount
+                if (remainingDebt > 0.005) {
+                    popupLines.push({ label: 'المتبقي (دين مسجل على العميل)', amount: remainingDebt, color: '#C0392B', emoji: '📋' })
                 }
             }
 
             if (popupLines.length > 0) {
-                setChangePopup(popupLines)
-                setTimeout(() => setChangePopup(null), 10000)
+                setPendingChangePopup(popupLines)
             }
         }
-    }, [flash?.completed_order, defaultCustomer])
+    }, [completed_order, flash?.completed_order, defaultCustomer])
 
     // ── Ref tracking for instant unmount / navigation persistence ──────
     const cartRef = useRef(cart)
@@ -453,7 +473,10 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     // ── Complete order (creates order, reduces stock) ─────────────────
     const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0, orderDate = null) => {
-        if (cart.length === 0 || isSaving) return
+        // ── GUARD: منع أي تكرار بأي شكل ──
+        if (cart.length === 0 || isSaving || isSavingRef.current) return
+        isSavingRef.current = true  // synchronous lock فوري قبل أي async
+        setIsSaving(true)
 
         const total = cart.reduce((s, i) => s + i.price * i.quantity, 0)
 
@@ -462,9 +485,8 @@ export default function POSIndex({ products: paginationData, categories, custome
         // إنشاء edit idempotency key ثابت لنفس التعديل (مش بيتغير لو ضغط مرتين)
         const editKey = edit_order ? generateEditIdempotencyKey() : null
 
-        setIsSaving(true)
-        const endpoint = edit_order ? `/pos/update-order/${edit_order.id}` : '/pos/complete-order';
-        router.post(endpoint, {
+        // ── حفظ البيانات قبل ما نمسح السلة ──
+        const submitData = {
             customer_id: customer.id,
             items: cart.map(item => ({
                 id: item.id,
@@ -477,11 +499,40 @@ export default function POSIndex({ products: paginationData, categories, custome
             created_at: orderDate,
             idempotency_key: ikey,
             edit_idempotency_key: editKey,
-        }, {
+        }
+
+        const isEdit = !!edit_order
+        const endpoint = isEdit ? `/pos/update-order/${edit_order.id}` : '/pos/complete-order';
+
+        // ── مسح السلة فوراً قبل الإرسال — حتى لو حصل أي re-render مش هيلاقي حاجة ──
+        setCart([])
+        cartRef.current = [] // مسح الـ ref فوراً عشان handleNavigatingAway ما يرجعش يخزن في localStorage
+        try {
+            localStorage.removeItem('pos_active_cart')
+            localStorage.removeItem('pos_active_customer')
+        } catch (e) {}
+
+        router.post(endpoint, submitData, {
             preserveState: true,
             preserveScroll: true,
-            onFinish: () => setIsSaving(false),
-            onError: () => setIsSaving(false),
+            onSuccess: (page) => {
+                const completedOrder = page?.props?.completed_order || page?.props?.flash?.completed_order
+                if (completedOrder) {
+                    setReceipt(completedOrder)
+                }
+                clearCart()
+                resetIdempotencyKeys()
+            },
+            onFinish: () => {
+                isSavingRef.current = false
+                setIsSaving(false)
+            },
+            onError: () => {
+                // عند الخطأ: نعيد تعيين الـ keys عشان المستخدم يقدر يحاول تاني
+                resetIdempotencyKeys()
+                isSavingRef.current = false
+                setIsSaving(false)
+            },
         })
     }
 
@@ -518,6 +569,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             await printA5(html);
         } finally {
             setIsPrinting(false);
+            closeReceiptAndShowChange();
         }
     };
 
@@ -550,6 +602,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             await printA5(html);
         } finally {
             setIsPrinting(false);
+            closeReceiptAndShowChange();
         }
     }
 
@@ -799,7 +852,7 @@ export default function POSIndex({ products: paginationData, categories, custome
 
             {/* ── Change / Payment Popup (10s auto-dismiss) ── */}
             {changePopup && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
                     <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 flex flex-col items-center gap-5 animate-[zoomIn_0.2s_ease-out]" dir="rtl">
                         <div className="text-2xl font-black text-[#1A2D23] mb-1">تفاصيل الدفع</div>
                         {changePopup.map((line, i) => (
@@ -816,8 +869,12 @@ export default function POSIndex({ products: paginationData, categories, custome
                             </div>
                         ))}
                         <button
-                            onClick={() => { setChangePopup(null); setTimeout(() => searchInputRef.current?.focus(), 50) }}
-                            className="w-full py-3 rounded-xl font-bold text-sm text-white transition-all hover:opacity-90"
+                            onClick={() => {
+                                if (changePopupTimeoutRef.current) clearTimeout(changePopupTimeoutRef.current);
+                                setChangePopup(null);
+                                setTimeout(() => searchInputRef.current?.focus(), 50);
+                            }}
+                            className="w-full py-3 rounded-xl font-bold text-sm text-white transition-all hover:opacity-90 cursor-pointer shadow-md active:scale-95"
                             style={{ backgroundColor: '#2E5A44' }}
                         >
                             إغلاق
@@ -829,15 +886,15 @@ export default function POSIndex({ products: paginationData, categories, custome
 
             {/* ── Receipt Print Modal with Blurred Background ── */}
             {receipt && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A2D23]/40 backdrop-blur-md p-4 overflow-y-auto">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1A2D23]/40 backdrop-blur-md p-4 overflow-y-auto">
                     <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col animate-[zoomIn_0.2s_ease-out]">
 
                         {/* Header controls (No print) */}
                         <div className="no-print flex items-center justify-between px-6 py-4 bg-[#FAF9F6] border-b border-[#EAE8E2]">
                             <h3 className="text-base font-bold text-[#1A2D23]">معاينة وتفاصيل الفاتورة</h3>
                             <button
-                                onClick={() => setReceipt(null)}
-                                className="p-1.5 rounded-lg hover:bg-[#EAE8E2] text-[#9A978F] transition-colors"
+                                onClick={closeReceiptAndShowChange}
+                                className="p-1.5 rounded-lg hover:bg-[#EAE8E2] text-[#9A978F] transition-colors cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -982,7 +1039,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                                 )}
                             </button>
                             <button
-                                onClick={() => setReceipt(null)}
+                                onClick={closeReceiptAndShowChange}
                                 disabled={isPrinting}
                                 className="flex-1 py-3 rounded-xl font-bold text-sm bg-white border border-[#D6D4CE] text-[#5C5950] hover:bg-[#EAE8E2] transition-all active:scale-95 disabled:opacity-60"
                             >

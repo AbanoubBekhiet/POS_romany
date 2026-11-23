@@ -133,14 +133,50 @@ class posController extends Controller
             }
         }
 
+        $completedOrder = session('completed_order');
+        if (!$completedOrder && $request->filled('completed_order_id')) {
+            $completedOrderObj = Order::with(['products', 'user.profile', 'adjustments'])->find($request->input('completed_order_id'));
+            if ($completedOrderObj) {
+                $latestAdj = $completedOrderObj->adjustments()->latest('id')->first();
+                $salesDelta = $latestAdj ? floatval($latestAdj->sales_delta) : null;
+                $isEdit = !empty($latestAdj) && $latestAdj->created_at->diffInSeconds(now()) < 120;
+
+                $completedOrder = [
+                    'order_number'      => (string) $completedOrderObj->id,
+                    'customer_name'     => $completedOrderObj->user?->name ?? 'غير معروف',
+                    'customer_address'  => $completedOrderObj->user?->profile?->address ?? '',
+                    'customer_phone'    => $completedOrderObj->user?->profile?->phone_number ?? '',
+                    'date'              => $completedOrderObj->created_at->locale('ar')->translatedFormat('Y-m-d g:i a'),
+                    'items'             => $completedOrderObj->products->map(fn($p) => [
+                        'name'                   => $p->name,
+                        'unit'                   => $p->unit ?? 'عدد',
+                        'number_of_items_in_unit'=> intval($p->number_of_items_in_unit ?? 1),
+                        'quantity'               => $p->pivot->quantity,
+                        'price'                  => $p->pivot->price,
+                        'total_price'            => $p->pivot->total_price,
+                    ])->toArray(),
+                    'total_price'       => floatval($completedOrderObj->total_price),
+                    'discount'          => floatval($completedOrderObj->discount ?? 0),
+                    'net_total'         => floatval($completedOrderObj->total_price) - floatval($completedOrderObj->discount ?? 0),
+                    'payment_type'      => $completedOrderObj->payment_type,
+                    'paid_amount'       => floatval($completedOrderObj->paid_amount ?? 0),
+                    'previous_balance'  => floatval($completedOrderObj->previous_balance ?? 0),
+                    'credit_used'       => floatval($completedOrderObj->credit_used ?? 0),
+                    'sales_delta'       => $salesDelta,
+                    'is_edit'           => $isEdit,
+                ];
+            }
+        }
+
         return Inertia::render('pos/Index', [
-            'customers'      => $customers,
-            'products'       => $products,
-            'categories'     => $categories,
-            'pendingCarts'   => $pendingCarts,
-            'activeCart'     => $formattedActiveCart,
-            'activeCustomer' => $activeCustomer,
-            'edit_order'     => $editOrder,
+            'customers'       => $customers,
+            'products'        => $products,
+            'categories'      => $categories,
+            'pendingCarts'    => $pendingCarts,
+            'activeCart'      => $formattedActiveCart,
+            'activeCustomer'  => $activeCustomer,
+            'edit_order'      => $editOrder,
+            'completed_order' => $completedOrder,
             'recentOrders'   => Order::with('user:id,name')
                 ->latest()
                 ->limit(50)
@@ -362,6 +398,14 @@ class posController extends Controller
      */
     public function completeOrder(Request $request)
     {
+        // ══════════════════════════════════════════════════════════════════════
+        // مسح السلة والـ session فوراً — حتى لو حصل error بعد كده
+        // ده بيمنع إعادة إرسال نفس الطلب لو حصل redirect
+        // ══════════════════════════════════════════════════════════════════════
+        \App\Models\Cart::where('user_id', auth()->id())->delete();
+        session()->forget('pos_edit_order_id');
+        session()->forget('pos_active_customer_id');
+
         $request->validate([
             'customer_id' => 'required|exists:users,id',
             'items'       => 'required|array|min:1',
@@ -394,17 +438,31 @@ class posController extends Controller
         }
 
         // ══════════════════════════════════════════════════════════════════════
-        // LAYER 2: Time-window guard (30s) — يمنع التكرار حتى بدون idempotency_key
+        // LAYER 2: Product fingerprint guard — يمنع التكرار حتى بدون idempotency_key
+        // يقارن بصمة المنتجات (أرقام المنتجات + الكميات) مع آخر 60 ثانية
         // ══════════════════════════════════════════════════════════════════════
-        $recentDuplicate = Order::where('user_id', $request->customer_id)
-            ->where('total_price', $request->total_price)
-            ->where('created_at', '>=', now()->subSeconds(30))
-            ->exists();
+        $itemFingerprint = collect($request->items)
+            ->sortBy('id')
+            ->map(fn($i) => $i['id'] . ':' . $i['quantity'] . ':' . $i['price'])
+            ->implode('|');
+        $fingerprintHash = md5($request->customer_id . '|' . $itemFingerprint);
 
-        if ($recentDuplicate) {
-            Log::warning("Duplicate blocked by 30s window: customer={$request->customer_id}, total={$request->total_price}");
-            session()->flash('error', 'تم تسجيل هذا الطلب مسبقاً، يُرجى الانتظار قبل إعادة الإرسال.');
-            return redirect()->route('pos');
+        $recentOrders = Order::where('user_id', $request->customer_id)
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->with('products')
+            ->get();
+
+        foreach ($recentOrders as $recent) {
+            $recentFingerprint = $recent->products->sortBy('id')
+                ->map(fn($p) => $p->id . ':' . $p->pivot->quantity . ':' . $p->pivot->price)
+                ->implode('|');
+            $recentHash = md5($recent->user_id . '|' . $recentFingerprint);
+
+            if ($recentHash === $fingerprintHash) {
+                Log::warning("Duplicate blocked by fingerprint guard: customer={$request->customer_id}, matching_order={$recent->id}");
+                session()->flash('error', 'تم تسجيل هذا الطلب مسبقاً.');
+                return redirect()->route('pos');
+            }
         }
         // ══════════════════════════════════════════════════════════════════════
 
@@ -542,7 +600,8 @@ class posController extends Controller
             session()->flash('error', 'حدث خطأ أثناء إتمام الطلب');
         }
 
-        return redirect()->route('pos');
+        $redirectParams = isset($order) && $order ? ['completed_order_id' => $order->id] : [];
+        return redirect()->route('pos', $redirectParams);
     }
     public function printReceipt(Request $request)
     {
@@ -893,6 +952,32 @@ class posController extends Controller
             $customerId = $defaultCustomer?->id ?: 1;
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        // Fingerprint guard — منع تكرار نفس السلة كأوردر جديد في آخر 60 ثانية
+        // ══════════════════════════════════════════════════════════════════════
+        $itemFingerprint = $cartItems->sortBy('product_id')
+            ->map(fn($i) => $i->product_id . ':' . $i->quantity . ':' . $i->price)
+            ->implode('|');
+        $fingerprintHash = md5($customerId . '|' . $itemFingerprint);
+
+        $recentOrders = Order::where('user_id', $customerId)
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->with('products')
+            ->get();
+
+        foreach ($recentOrders as $recent) {
+            $recentFingerprint = $recent->products->sortBy('id')
+                ->map(fn($p) => $p->id . ':' . $p->pivot->quantity . ':' . $p->pivot->price)
+                ->implode('|');
+            $recentHash = md5($recent->user_id . '|' . $recentFingerprint);
+
+            if ($recentHash === $fingerprintHash) {
+                Log::warning("performOrderCreateFromCart duplicate blocked by fingerprint: customer={$customerId}, matching_order={$recent->id}");
+                return null;
+            }
+        }
+        // ══════════════════════════════════════════════════════════════════════
+
         $totalPrice = floatval($cartItems->sum(fn($i) => $i->price * $i->quantity));
         $previousBalance = floatval(CustomerTransaction::where('user_id', $customerId)->sum('amount'));
         $creditUsed = 0;
@@ -949,6 +1034,14 @@ class posController extends Controller
 
     public function updateOrder(Request $request, $id)
     {
+        // ══════════════════════════════════════════════════════════════════════
+        // مسح الـ session فوراً قبل أي حاجة — حتى لو حصل error بعد كده
+        // ده بيمنع إعادة إرسال الطلب كـ "new order" بعد الـ redirect
+        // ══════════════════════════════════════════════════════════════════════
+        \App\Models\Cart::where('user_id', auth()->id())->delete();
+        session()->forget('pos_edit_order_id');
+        session()->forget('pos_active_customer_id');
+
         $request->validate([
             'customer_id' => 'required|exists:users,id',
             'items'       => 'required|array|min:1',
@@ -1158,7 +1251,7 @@ class posController extends Controller
             session()->flash('error', 'حدث خطأ أثناء تعديل الطلب');
         }
 
-        return redirect()->route('pos');
+        return redirect()->route('pos', ['completed_order_id' => $id]);
     }
     public function cancelEdit()
     {

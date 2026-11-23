@@ -64,7 +64,7 @@ export default function Cart({
     }
 
     const handleCompleteOrder = () => {
-        if (isSaving) return
+        if (isSaving || items.length === 0) return
         if (!selectedCustomer) {
             setErrorMessage('يجب اختيار عميل أولاً لإتمام الطلب')
             setSaveError(true)
@@ -369,7 +369,7 @@ export default function Cart({
                         <div className="flex gap-2">
                             <button
                                 onClick={handleCompleteOrder}
-                                disabled={isSaving}
+                                disabled={isSaving || items.length === 0}
                                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all duration-150 active:scale-95 text-white disabled:opacity-60 ${
                                     paymentType === 'آجل'
                                         ? 'bg-[#C0392B] hover:bg-[#A93226]'
