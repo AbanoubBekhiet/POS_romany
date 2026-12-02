@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Sidebar, Header } from '../components'
-export default function AppLayout({ children, title, subtitle }) {
+export default function AppLayout({ children, title, subtitle, leftScroll = false }) {
     const [collapsed, setCollapsed] = useState(false)
     const [mobileOpen, setMobileOpen] = useState(false)
 
     return (
-        <div className="min-h-screen" dir="rtl" style={{ backgroundColor: '#FAF9F6' }}>
+        <div className={leftScroll ? 'h-screen overflow-hidden flex flex-col' : 'min-h-screen'} dir="rtl" style={{ backgroundColor: '#FAF9F6' }}>
 
             {/* Mobile Overlay */}
             {mobileOpen && (
@@ -27,13 +27,16 @@ export default function AppLayout({ children, title, subtitle }) {
             </div>
 
             {/* Main Content */}
-            <div className={`transition-all duration-300 ${collapsed ? 'lg:mr-20' : 'lg:mr-64'}`}>
+            <div className={`transition-all duration-300 ${leftScroll ? 'flex-1 min-h-0 flex flex-col' : ''} ${collapsed ? 'lg:mr-20' : 'lg:mr-64'}`}>
                 <Header
                     title={title}
                     subtitle={subtitle}
                     onMenuClick={() => setMobileOpen(!mobileOpen)}
                 />
-                <main className="p-4 sm:p-6 lg:p-8">
+                <main
+                    id={leftScroll ? 'products-scroll-container' : undefined}
+                    className={`p-4 sm:p-6 lg:p-8 ${leftScroll ? 'flex-1 min-h-0 overflow-y-auto normal-rtl-scroll' : ''}`}
+                >
                     {children}
                 </main>
             </div>

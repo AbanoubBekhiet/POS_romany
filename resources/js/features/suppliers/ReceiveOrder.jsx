@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { router, usePage } from '@inertiajs/react'
-import { ArrowRight, Plus, Trash2, Search, X, ShoppingCart, User, Phone, MapPin, Package, CheckCircle, AlertCircle, ChevronUp, ChevronDown } from 'lucide-react'
+import { ArrowRight, Plus, Trash2, Search, X, ShoppingCart, User, Phone, MapPin, Package, CheckCircle, AlertCircle, ChevronUp, ChevronDown, Edit } from 'lucide-react'
 import AppLayout from '../../shared/layouts/AppLayout'
+import InvoiceDatePicker, { parseToLocalDateTime, combineDateTimePayload } from './components/InvoiceDatePicker'
 
 // ── Searchable Product Select ──────────────────────────────────────────────
 function ProductSearchSelect({ products, value, onChange }) {
@@ -137,11 +138,38 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
     const [notes, setNotes] = useState(edit_order?.notes || '')
     const [paymentType, setPaymentType] = useState(edit_order?.payment_type || 'cash')
     
-    // Convert backend datetime to YYYY-MM-DDTHH:mm format for datetime-local input
-    const initialDate = edit_order?.created_at 
-        ? new Date(edit_order.created_at).toISOString().slice(0, 16)
-        : ''
-    const [createdAt, setCreatedAt] = useState(initialDate)
+    // Parse backend date/time without UTC shift
+    const parsedInitial = edit_order?.created_at_date
+        ? { date: edit_order.created_at_date, time: edit_order.created_at_time || '12:00' }
+        : parseToLocalDateTime(edit_order?.created_at)
+
+    const [orderDate, setOrderDate] = useState(parsedInitial.date)
+    const [orderTime, setOrderTime] = useState(parsedInitial.time)
+
+    // Sync state when entering or leaving edit mode across Inertia visits
+    useEffect(() => {
+        if (edit_order) {
+            setSupplierId(edit_order.supplier_id)
+            setItems(
+                edit_order.items?.length > 0
+                    ? edit_order.items.map(item => ({
+                        product_id: item.product_id,
+                        quantity: item.quantity,
+                        price: item.price,
+                    }))
+                    : [{ product_id: '', quantity: 1, price: '' }]
+            )
+            setNotes(edit_order.notes || '')
+            setPaymentType(edit_order.payment_type || 'cash')
+            const dt = edit_order.created_at_date
+                ? { date: edit_order.created_at_date, time: edit_order.created_at_time || '12:00' }
+                : parseToLocalDateTime(edit_order.created_at)
+            setOrderDate(dt.date)
+            setOrderTime(dt.time)
+        } else {
+            setSupplierId(selectedSupplier?.id || '')
+        }
+    }, [edit_order?.id, selectedSupplier?.id])
     
     const [submitting, setSubmitting] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
@@ -188,7 +216,8 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
         setItems([{ product_id: '', quantity: 1, price: '' }])
         setNotes('')
         setPaymentType('cash')
-        setCreatedAt('')
+        setOrderDate('')
+        setOrderTime('')
         setErrorMessage('')
     }
 
@@ -215,7 +244,7 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
             items: validItems,
             notes,
             payment_type: paymentType,
-            created_at: createdAt || null
+            created_at: combineDateTimePayload(orderDate, orderTime)
         }
         
         const options = {
@@ -251,6 +280,12 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                         <ArrowRight className="w-4 h-4" />
                         العودة إلى قائمة الموردين
                     </button>
+                    {edit_order && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            <Edit className="w-3.5 h-3.5" />
+                            وضع تعديل الفاتورة الواردة #{edit_order.id}
+                        </span>
+                    )}
                 </div>
 
                 {successMessage && (
@@ -490,15 +525,17 @@ export default function ReceiveOrder({ selectedSupplier = null, suppliers = [], 
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-bold text-[#5C5950] mb-1.5">تاريخ الطلب / الفاتورة (اختياري)</label>
-                                <input
-                                    type="datetime-local"
-                                    value={createdAt}
-                                    onChange={e => setCreatedAt(e.target.value)}
-                                    className="w-full h-11 px-3 mb-4 rounded-xl border border-[#D6D4CE] bg-white text-sm font-semibold text-[#1A2D23] focus:outline-none focus:border-[#2E5A44]"
-                                />
-                            </div>
+                            <InvoiceDatePicker
+                                orderDate={orderDate}
+                                orderTime={orderTime}
+                                onChange={({ date, time }) => {
+                                    setOrderDate(date)
+                                    setOrderTime(time)
+                                }}
+                                isEdit={Boolean(edit_order)}
+                                originalDate={parsedInitial.date}
+                                originalTime={parsedInitial.time}
+                            />
 
                             <div>
                                 <label className="block text-xs font-bold text-[#5C5950] mb-1.5">ملاحظات على الطلب الوارد (اختياري)</label>

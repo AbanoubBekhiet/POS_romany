@@ -39,11 +39,11 @@ function ReceivedOrderCard({ order }) {
     return (
         <div className="bg-white rounded-2xl border border-[#EAE8E2] overflow-hidden hover:shadow-md hover:border-[#ADCBBB] transition-all" dir="rtl">
             <div className="p-4">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                     <span className="text-sm font-bold" style={{ color: '#2E5A44' }}>
                         طلب وارد #{order.id}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                             order.payment_type === 'cash'
                                 ? 'bg-[#EEF4F1] text-[#2E5A44]'

@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import { SearchInput, Badge } from '../../shared/components'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import InvoiceDatePicker, { combineDateTimePayload } from './components/InvoiceDatePicker'
 import {
     Plus, Phone, MapPin, Trash2, Edit2, X,
     Package, Check, AlertCircle,
@@ -151,6 +152,8 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
     const [items, setItems]       = useState([{ product_id: '', quantity: 1, price: '' }])
     const [notes, setNotes]       = useState('')
     const [paymentType, setPaymentType] = useState('cash') // 'cash' | 'credit'
+    const [orderDate, setOrderDate] = useState('')
+    const [orderTime, setOrderTime] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -176,7 +179,12 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
         const validItems = items.filter(it => it.product_id && it.quantity > 0 && it.price !== '')
         if (!validItems.length) return
         setSubmitting(true)
-        router.post(`/suppliers/${supplier.id}/received-orders`, { items: validItems, notes, payment_type: paymentType }, {
+        router.post(`/suppliers/${supplier.id}/received-orders`, {
+            items: validItems,
+            notes,
+            payment_type: paymentType,
+            created_at: combineDateTimePayload(orderDate, orderTime),
+        }, {
             onFinish: () => { setSubmitting(false); onClose() }
         })
     }
@@ -239,6 +247,17 @@ function ReceivedOrderModal({ supplier, products, onClose }) {
                     <button type="button" onClick={addItem} className="w-full py-2.5 border-2 border-dashed border-[#ADCBBB] rounded-xl text-sm font-semibold text-[#2E5A44] hover:bg-[#EEF4F1] transition-colors flex items-center justify-center gap-2">
                         <Plus className="w-4 h-4" /> إضافة منتج آخر
                     </button>
+
+                    {/* Date & Time */}
+                    <InvoiceDatePicker
+                        orderDate={orderDate}
+                        orderTime={orderTime}
+                        onChange={({ date, time }) => {
+                            setOrderDate(date)
+                            setOrderTime(time)
+                        }}
+                        compact
+                    />
 
                     {/* Notes */}
                     <div>

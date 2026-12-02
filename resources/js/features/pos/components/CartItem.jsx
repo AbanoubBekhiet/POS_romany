@@ -69,17 +69,17 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
     return (
         <tr className="hover:bg-[#FAF9F6] transition-colors group">
             {/* Numbering */}
-            <td className="px-1 py-3 text-center text-xs font-bold text-[#9A978F]">
+            <td className="px-1 py-1 text-center text-xs font-bold text-[#9A978F]">
                 {index + 1}
             </td>
             
             {/* Name */}
-            <td className="px-2 py-3 max-w-[140px]">
+            <td className="px-2 py-1 max-w-[140px]">
                 <p className="text-sm font-bold text-[#1A2D23] truncate leading-tight" title={item.name}>{item.name}</p>
             </td>
 
             {/* Unit */}
-            <td className="px-2 py-3 text-center">
+            <td className="px-2 py-1 text-center">
                 {item.unit ? (
                     <span className="text-[10px] font-bold bg-[#D5E6DC] text-[#2E5A44] px-1.5 py-0.5 rounded-full inline-block">
                         {item.unit}
@@ -88,7 +88,7 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
             </td>
 
             {/* Price (editable) */}
-            <td className="px-2 py-3 text-center">
+            <td className="px-2 py-1 text-center">
                 <div className="flex items-center justify-center gap-1">
                     <input
                         type="number"
@@ -104,7 +104,7 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
             </td>
 
             {/* Quantity */}
-            <td className="px-2 py-3">
+            <td className="px-2 py-1">
                 <div className="flex items-center justify-center gap-1">
                     <button
                         onClick={() => onDecrement(item.id)}
@@ -132,17 +132,17 @@ export default function CartItem({ index, item, onIncrement, onDecrement, onQuan
             </td>
 
             {/* Total */}
-            <td className="px-2 py-3 text-left">
+            <td className="px-2 py-1 text-left">
                 <span className="text-sm font-bold text-[#1A2D23] whitespace-nowrap tabular-nums block">
                     {(item.price * item.quantity).toFixed(2)} ج
                 </span>
             </td>
 
             {/* Delete */}
-            <td className="px-1 py-3 text-left">
+            <td className="px-1 py-1 text-left">
                 <button
                     onClick={() => onRemove(item.id)}
-                    className="p-1.5 rounded-lg text-[#C0392B] hover:bg-[#FDEEEC] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+                    className="p-1 rounded-lg text-[#C0392B] hover:bg-[#FDEEEC] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
                     title="حذف الصنف"
                 >
                     <Trash2 className="w-4 h-4 text-[#C0392B]" />

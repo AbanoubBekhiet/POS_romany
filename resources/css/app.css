@@ -95,6 +95,13 @@
     .cart-items-scroll::-webkit-scrollbar-thumb:hover {
         background: #1B3829 !important;
     }
+
+    .normal-rtl-scroll {
+        direction: rtl !important;
+        overflow-y: auto !important;
+        scrollbar-width: auto !important;
+        scrollbar-color: auto !important;
+    }
 }
 
 @keyframes slideIn {

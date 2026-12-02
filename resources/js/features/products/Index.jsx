@@ -107,11 +107,12 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
     useEffect(() => {
         if (!nextPage || isLoadingMore) return
 
+        const scrollRoot = document.getElementById('products-scroll-container')
         const observer = new IntersectionObserver((entries) => {
             if (entries[0].isIntersecting) {
                 loadMore()
             }
-        }, { threshold: 0.1 })
+        }, { root: scrollRoot || null, threshold: 0.1 })
 
         if (loadMoreRef.current) {
             observer.observe(loadMoreRef.current)
@@ -275,7 +276,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
     }
 
     return (
-        <AppLayout title="المنتجات" subtitle={`إجمالي ${total_count || loadedProducts.length} منتج متوفر`}>
+        <AppLayout title="المنتجات" subtitle={`إجمالي ${total_count || loadedProducts.length} منتج متوفر`} leftScroll>
             {/* Status/Flash Alerts */}
             {alert && (
                 <div 

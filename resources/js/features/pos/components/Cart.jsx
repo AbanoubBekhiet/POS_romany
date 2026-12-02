@@ -251,7 +251,7 @@ export default function Cart({
 
             {/* ── Cart Items ── */}
             <div 
-                className="flex-1 overflow-y-scroll p-3 cart-items-scroll" 
+                className="flex-1 overflow-y-scroll px-3 py-1.5 cart-items-scroll" 
                 dir="ltr"
                 style={{ direction: 'ltr' }}
             >
@@ -288,13 +288,13 @@ export default function Cart({
                             <table className="w-full text-sm text-right">
                                 <thead className="text-xs text-[#5C5950] bg-[#FAF9F6] border-b border-[#EAE8E2] sticky top-0 z-10">
                                     <tr>
-                                        <th className="px-1 py-2 font-semibold text-center w-6">#</th>
-                                        <th className="px-2 py-2 font-semibold text-right">اسم الصنف</th>
-                                        <th className="px-2 py-2 font-semibold text-center">الوحدة</th>
-                                        <th className="px-2 py-2 font-semibold text-center">السعر</th>
-                                        <th className="px-2 py-2 font-semibold text-center">الكمية</th>
-                                        <th className="px-2 py-2 font-semibold text-left">إجمالي منتج</th>
-                                        <th className="px-1 py-2"></th>
+                                        <th className="px-1 py-1.5 font-semibold text-center w-6">#</th>
+                                        <th className="px-2 py-1.5 font-semibold text-right">اسم الصنف</th>
+                                        <th className="px-2 py-1.5 font-semibold text-center">الوحدة</th>
+                                        <th className="px-2 py-1.5 font-semibold text-center">السعر</th>
+                                        <th className="px-2 py-1.5 font-semibold text-center">الكمية</th>
+                                        <th className="px-2 py-1.5 font-semibold text-left">إجمالي منتج</th>
+                                        <th className="px-1 py-1.5"></th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#F0EEE8]">

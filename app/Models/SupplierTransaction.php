@@ -11,6 +11,8 @@ class SupplierTransaction extends Model
         'received_order_id',
         'amount',       // positive = debt I owe to supplier, negative = I paid them
         'description',
+        'created_at',
+        'updated_at',
     ];
 
     public function supplier()

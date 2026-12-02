@@ -108,7 +108,8 @@ class SuppliersController extends Controller
     {
         $paginator = $supplier->receivedOrders()
             ->with('items.product')
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->simplePaginate(15);
 
         $orders = collect($paginator->items())->map(fn($o) => [
@@ -116,7 +117,7 @@ class SuppliersController extends Controller
             'total_price'  => floatval($o->total_price),
             'notes'        => $o->notes,
             'payment_type' => $o->payment_type ?? 'cash',
-            'created_at'   => $o->created_at->translatedFormat('d M Y'),
+            'created_at'   => $o->created_at ? $o->created_at->locale('ar')->translatedFormat('d M Y · g:i a') : '—',
             'items'        => $o->items->map(fn($item) => [
                 'id'           => $item->id,
                 'product_id'   => $item->product_id,
@@ -242,9 +243,25 @@ class SuppliersController extends Controller
                 'cost_price' => floatval($p->cost_price ?? 0),
             ]);
 
-        $editOrder = session('received_edit_order_id')
+        $editOrderModel = session('received_edit_order_id')
             ? \App\Models\ReceivedOrder::with('items.product')->find(session('received_edit_order_id'))
             : null;
+
+        $editOrder = $editOrderModel ? [
+            'id'              => $editOrderModel->id,
+            'supplier_id'     => $editOrderModel->supplier_id,
+            'notes'           => $editOrderModel->notes,
+            'payment_type'    => $editOrderModel->payment_type ?? 'cash',
+            'created_at'      => $editOrderModel->created_at?->format('Y-m-d\TH:i'),
+            'created_at_date' => $editOrderModel->created_at?->format('Y-m-d'),
+            'created_at_time' => $editOrderModel->created_at?->format('H:i'),
+            'items'           => $editOrderModel->items->map(fn($item) => [
+                'id'         => $item->id,
+                'product_id' => $item->product_id,
+                'quantity'   => floatval($item->quantity),
+                'price'      => floatval($item->price),
+            ])->values(),
+        ] : null;
 
         return Inertia::render('suppliers/ReceiveOrder', [
             'selectedSupplier' => $supplier ? [
@@ -261,18 +278,45 @@ class SuppliersController extends Controller
         ]);
     }
 
+    /**
+     * Increment product stock from a received order item and keep cost/selling price
+     * at the higher value (never lower an existing higher cost_price).
+     */
+    private function applyReceivedProductStockAndPricing(int $productId, float $qty, float $incomingPrice): void
+    {
+        $product = Product::find($productId);
+        if (!$product) {
+            return;
+        }
+
+        $product->increment('stock', $qty);
+
+        $updates = [];
+        if (floatval($product->cost_price ?? 0) < $incomingPrice) {
+            $updates['cost_price'] = $incomingPrice;
+        }
+        if (floatval($product->price ?? 0) < $incomingPrice) {
+            $updates['price'] = $incomingPrice;
+        }
+
+        if (!empty($updates)) {
+            $product->update($updates);
+        }
+    }
+
     public function receivedOrders(Supplier $supplier)
     {
         $orders = $supplier->receivedOrders()
             ->with('items.product')
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get()
             ->map(fn($o) => [
                 'id'           => $o->id,
                 'total_price'  => floatval($o->total_price),
                 'notes'        => $o->notes,
                 'payment_type' => $o->payment_type ?? 'cash',
-                'created_at'   => $o->created_at->translatedFormat('d M Y'),
+                'created_at'   => $o->created_at ? $o->created_at->locale('ar')->translatedFormat('d M Y · g:i a') : '—',
                 'items'        => $o->items->map(fn($item) => [
                     'id'           => $item->id,
                     'product_id'   => $item->product_id,
@@ -291,17 +335,22 @@ class SuppliersController extends Controller
         $data = $request->validate([
             'notes'              => 'nullable|string',
             'payment_type'       => 'required|in:cash,credit',
+            'created_at'         => 'nullable|date',
             'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity'   => 'required|numeric',
             'items.*.price'      => 'required|numeric|min:0',
         ]);
 
+        $createdAt = $request->filled('created_at')
+            ? \Carbon\Carbon::parse($request->created_at)
+            : now();
+
         DB::beginTransaction();
         try {
             $totalPrice = 0;
             foreach ($data['items'] as $item) {
-                $totalPrice += $item['quantity'] * $item['price'];
+                $totalPrice += floatval($item['quantity']) * floatval($item['price']);
             }
 
             $order = ReceivedOrder::create([
@@ -309,6 +358,8 @@ class SuppliersController extends Controller
                 'total_price'  => $totalPrice,
                 'notes'        => $data['notes'] ?? null,
                 'payment_type' => $data['payment_type'],
+                'created_at'   => $createdAt,
+                'updated_at'   => $createdAt,
             ]);
 
             foreach ($data['items'] as $item) {
@@ -317,15 +368,14 @@ class SuppliersController extends Controller
                     'product_id'        => $item['product_id'],
                     'quantity'          => $item['quantity'],
                     'price'             => $item['price'],
-                    'total_price'       => $item['quantity'] * $item['price'],
+                    'total_price'       => floatval($item['quantity']) * floatval($item['price']),
                 ]);
 
-                $product = Product::find($item['product_id']);
-                $product->increment('stock', $item['quantity']);
-                $product->update(['cost_price' => $item['price']]);
-                if ($product->price < $item['price']) {
-                    $product->update(['price' => $item['price']]);
-                }
+                $this->applyReceivedProductStockAndPricing(
+                    intval($item['product_id']),
+                    floatval($item['quantity']),
+                    floatval($item['price'])
+                );
             }
 
             // If credit (آجل) => create a supplier transaction (debt owed)
@@ -335,6 +385,8 @@ class SuppliersController extends Controller
                     'received_order_id' => $order->id,
                     'amount'            => $totalPrice,
                     'description'       => 'فاتورة شراء آجل #' . $order->id,
+                    'created_at'        => $createdAt,
+                    'updated_at'        => $createdAt,
                 ]);
             }
 
@@ -373,7 +425,9 @@ class SuppliersController extends Controller
         ]);
 
         $oldOrder = ReceivedOrder::with('items')->findOrFail($id);
-        $createdAt = $request->created_at ? \Carbon\Carbon::parse($request->created_at) : $oldOrder->created_at;
+        $createdAt = $request->filled('created_at')
+            ? \Carbon\Carbon::parse($request->created_at)
+            : $oldOrder->created_at;
 
         DB::beginTransaction();
         try {
@@ -416,9 +470,12 @@ class SuppliersController extends Controller
                     'total_price'       => $price * $qty,
                 ]);
 
-                // Increment stock
-                Product::where('id', $item['product_id'])->increment('stock', $qty);
-                Product::where('id', $item['product_id'])->update(['cost_price' => $price]);
+                // Increment stock and update pricing only if incoming price is higher
+                $this->applyReceivedProductStockAndPricing(
+                    intval($item['product_id']),
+                    $qty,
+                    $price
+                );
             }
 
             // Add new transaction if credit
@@ -426,9 +483,8 @@ class SuppliersController extends Controller
                 SupplierTransaction::create([
                     'supplier_id'       => $request->supplier_id,
                     'received_order_id' => $oldOrder->id,
-                    'type'              => 'credit',
                     'amount'            => $totalPrice,
-                    'description'       => 'تعديل فاتورة استلام بضاعة',
+                    'description'       => 'فاتورة شراء آجل #' . $oldOrder->id . ' (معدلة)',
                     'created_at'        => $createdAt,
                     'updated_at'        => $createdAt,
                 ]);
