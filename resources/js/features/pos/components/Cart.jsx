@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { router } from '@inertiajs/react'
 import CartItem from './CartItem'
 import ConfirmDialog from '../../../shared/components/ConfirmDialog'
-import { Trash2, User, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Calendar, Printer, RefreshCw } from 'lucide-react'
+import { Trash2, User, Search, X, ChevronDown, AlertCircle, CheckCircle, CreditCard, Banknote, Printer, RefreshCw } from 'lucide-react'
 
 export default function Cart({
     items,
@@ -19,7 +19,8 @@ export default function Cart({
     selectedCustomer,
     setSelectedCustomer,
     isSaving = false,
-    edit_order = null
+    edit_order = null,
+    orderDate = ''
 }) {
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
     
@@ -29,7 +30,6 @@ export default function Cart({
     const [errorMessage, setErrorMessage]         = useState('')
     const [paymentType, setPaymentType]           = useState('كاش')
     const [paidAmount, setPaidAmount]             = useState('')
-    const [orderDate, setOrderDate]               = useState('')
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
     const dropdownRef = useRef(null)
@@ -80,7 +80,7 @@ export default function Cart({
         <div className="bg-white rounded-2xl border border-[#EAE8E2] flex flex-col h-full text-right" dir="rtl">
 
             {/* ── Header ── */}
-            <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[#EAE8E2] flex-wrap">
+            <div className="flex items-center gap-2 px-3 py-1 border-b border-[#EAE8E2] flex-wrap">
 
                 {/* Title + counts */}
                 <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -89,10 +89,10 @@ export default function Cart({
                     </h2>
                     {items.length > 0 && (
                         <div className="flex items-center gap-1">
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#D5E6DC] text-[#2E5A44] text-[10px] font-bold">
+                            <span className="px-1.5 py-0 rounded-full bg-[#D5E6DC] text-[#2E5A44] text-[10px] font-bold">
                                 {items.length} صنف
                             </span>
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#EAE8E2] text-[#5C5950] text-[10px] font-bold">
+                            <span className="px-1.5 py-0 rounded-full bg-[#EAE8E2] text-[#5C5950] text-[10px] font-bold">
                                 {items.reduce((s, i) => s + i.quantity, 0)} قطعة
                             </span>
                         </div>
@@ -105,7 +105,7 @@ export default function Cart({
                         {/* كاش / آجل toggle */}
                         <button
                             onClick={() => setPaymentType('كاش')}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold transition-all border ${
                                 paymentType === 'كاش'
                                     ? 'bg-[#2E5A44] text-white border-[#2E5A44] shadow-sm'
                                     : 'bg-white text-[#5C5950] border-[#E2E0DA] hover:bg-[#FAF9F6]'
@@ -116,7 +116,7 @@ export default function Cart({
                         </button>
                         <button
                             onClick={() => setPaymentType('آجل')}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold transition-all border ${
                                 paymentType === 'آجل'
                                     ? 'bg-[#C0392B] text-white border-[#C0392B] shadow-sm'
                                     : 'bg-white text-[#5C5950] border-[#E2E0DA] hover:bg-[#FAF9F6]'
@@ -135,7 +135,7 @@ export default function Cart({
                                     value={paidAmount}
                                     onChange={e => setPaidAmount(e.target.value)}
                                     placeholder="مدفوع..."
-                                    className="w-0 flex-1 px-2 py-1 border border-[#F5C2C0] rounded text-[11px] focus:outline-none focus:border-[#C0392B] text-right bg-[#FFF8F7] min-w-0"
+                                    className="w-0 flex-1 px-2 py-0.5 border border-[#F5C2C0] rounded text-[11px] focus:outline-none focus:border-[#C0392B] text-right bg-[#FFF8F7] min-w-0"
                                 />
                                 <span className="text-[10px] text-[#9A978F] font-bold whitespace-nowrap">ج.م</span>
                             </div>
@@ -146,13 +146,13 @@ export default function Cart({
             </div>
 
             {/* ── Customer Searchable Dropdown ── */}
-            <div className="p-3 border-b border-[#FAF9F6] bg-[#FAF9F6]/50">
+            <div className="px-3 py-1 border-b border-[#FAF9F6] bg-[#FAF9F6]/50">
                 <div className="relative" ref={dropdownRef}>
 
                     {/* Trigger */}
                     <button
                         onClick={() => setShowDropdown(v => !v)}
-                        className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all duration-200 focus:outline-none ${
+                        className={`w-full flex items-center gap-2 px-3 py-1 rounded-xl text-sm transition-all duration-200 focus:outline-none ${
                             saveError
                                 ? 'border-2 border-[#C0392B] bg-[#FDEEEC] animate-[pulse_0.5s_ease-in-out_3]'
                                 : selectedCustomer
@@ -319,7 +319,7 @@ export default function Cart({
 
             {/* ── Footer ── */}
             {items.length > 0 && (
-                <div className="border-t border-[#EAE8E2] px-4 py-3 space-y-2">
+                <div className="border-t border-[#EAE8E2] px-4 py-2 space-y-1.5">
 
                     {/* ── Delta box (تعديل الطلب فقط) ── */}
                     {edit_order && (() => {
@@ -354,17 +354,6 @@ export default function Cart({
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Calendar className="w-4 h-4 text-[#9A978F] flex-shrink-0" title="تاريخ الطلب (اختياري)" />
-                            <input 
-                                type="datetime-local" 
-                                value={orderDate}
-                                onChange={e => setOrderDate(e.target.value)}
-                                title="اختر تاريخ الفاتورة إذا كان قديماً"
-                                className="w-full text-xs py-1.5 px-2 border border-[#E2E0DA] rounded text-right bg-white focus:outline-none focus:border-[#2E5A44] text-[#111]"
-                            />
-                        </div>
-
                         {/* Complete Order Button */}
                         <div className="flex gap-2">
                             <button

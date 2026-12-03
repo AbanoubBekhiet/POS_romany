@@ -5,7 +5,7 @@ import { SearchInput } from '../../shared/components'
 import Cart from './components/Cart'
 import POSProductCard from './components/POSProductCard'
 import CategoryFilter from '../products/components/CategoryFilter'
-import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
+import { Minimize2, ArrowLeft, RefreshCw, Printer, X, Check, AlertCircle, ChevronLeft, ChevronRight, FileText, Calendar } from 'lucide-react'
 import { buildPrintHTML } from '../orders/components/OrderDetailsModal'
 import { printA5 } from '../../shared/utils/printA5'
 
@@ -62,6 +62,7 @@ export default function POSIndex({ products: paginationData, categories, custome
         return activeCustomer || defaultCustomer
     })
     const [showCart, setShowCart]                 = useState(false)
+    const [orderDate, setOrderDate]               = useState('')
     const [isSaving, setIsSaving]                 = useState(false)
     const isSavingRef = useRef(false) // synchronous lock — يمنع الـ double-click حتى قبل ما React يعمل re-render
 
@@ -127,6 +128,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             // Reset React state immediately from the newly loaded server props
             setCart(activeCart || [])
             setSelectedCustomer(activeCustomer || defaultCustomer)
+            setOrderDate('')
 
             try {
                 localStorage.removeItem('pos_active_cart')
@@ -189,6 +191,13 @@ export default function POSIndex({ products: paginationData, categories, custome
 
     // Notification states
     const [notice, setNotice]                     = useState(null)
+    const noticeTimeoutRef                        = useRef(null)
+
+    const showNotice = (type, text, durationMs = 5000) => {
+        if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current)
+        setNotice({ type, text })
+        noticeTimeoutRef.current = setTimeout(() => setNotice(null), durationMs)
+    }
 
     // ── Products infinite-scroll ───────────────────────────────────────
     const [isSearching, setIsSearching]           = useState(false)
@@ -461,10 +470,27 @@ export default function POSIndex({ products: paginationData, categories, custome
         }))
     }
     const remove    = (id) => setCart(prev => prev.filter(i => i.id !== id))
-    const changePrice = (id, newPrice) => setCart(prev => prev.map(i => i.id === id ? { ...i, price: newPrice } : i))
+    const changePrice = (id, newPrice) => {
+        const currentCart = cartRef.current?.length ? cartRef.current : cart
+        const targetItem = currentCart.find(i => i.id === id)
+        const catalogProduct = displayedProducts.find(p => p.id === id) || paginationData?.data?.find(p => p.id === id)
+        const costPrice = parseFloat(targetItem?.cost_price ?? catalogProduct?.cost_price ?? 0)
+
+        const prevPrice = parseFloat(targetItem?.price ?? 0)
+        if (targetItem && newPrice !== prevPrice && costPrice > 0 && newPrice < costPrice) {
+            showNotice(
+                'warning',
+                `تنبيه: السعر المدخل (${newPrice.toFixed(2)} ج) للمنتج "${targetItem.name}" أقل من سعر التكلفة (${costPrice.toFixed(2)} ج)`,
+                6000
+            )
+        }
+
+        setCart(prev => prev.map(i => i.id === id ? { ...i, price: newPrice } : i))
+    }
     const clearCart = ()   => {
         setCart([])
         setSelectedCustomer(defaultCustomer)
+        setOrderDate('')
         try {
             localStorage.removeItem('pos_active_cart')
             localStorage.removeItem('pos_active_customer')
@@ -472,7 +498,7 @@ export default function POSIndex({ products: paginationData, categories, custome
     }
 
     // ── Complete order (creates order, reduces stock) ─────────────────
-    const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0, orderDate = null) => {
+    const handleCompleteOrder = (customer, paymentType = 'كاش', paidAmount = 0, selectedOrderDate = null) => {
         // ── GUARD: منع أي تكرار بأي شكل ──
         if (cart.length === 0 || isSaving || isSavingRef.current) return
         isSavingRef.current = true  // synchronous lock فوري قبل أي async
@@ -496,7 +522,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             total_price: parseFloat(total.toFixed(2)),
             payment_type: paymentType,
             paid_amount: paymentType === 'آجل' ? paidAmount : 0,
-            created_at: orderDate,
+            created_at: selectedOrderDate || orderDate || null,
             idempotency_key: ikey,
             edit_idempotency_key: editKey,
         }
@@ -648,7 +674,29 @@ export default function POSIndex({ products: paginationData, categories, custome
                         <h1 className="text-sm font-bold text-[#1A2D23] font-serif whitespace-nowrap">شاشة المبيعات</h1>
                     </div>
 
-                    <div className="flex-1" />
+                    {/* Order Date Picker in the center of top header */}
+                    <div className="flex-1 flex items-center justify-center px-2 min-w-0">
+                        <div className="flex items-center gap-1.5 bg-[#FAF9F6] border border-[#E2E0DA] rounded-lg px-2 py-1">
+                            <Calendar className="w-3.5 h-3.5 text-[#2E5A44] flex-shrink-0" title="تاريخ الفاتورة (اختياري)" />
+                            <input
+                                type="datetime-local"
+                                value={orderDate}
+                                onChange={e => setOrderDate(e.target.value)}
+                                title="اختر تاريخ الفاتورة إذا كان قديماً"
+                                className="text-xs bg-transparent focus:outline-none text-[#1A2D23] font-semibold"
+                            />
+                            {orderDate && (
+                                <button
+                                    type="button"
+                                    onClick={() => setOrderDate('')}
+                                    className="p-0.5 rounded hover:bg-[#EAE8E2] text-[#9A978F] hover:text-[#C0392B]"
+                                    title="إرجاع للوقت الحالي"
+                                >
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
 
                     {/* View All Orders Button */}
                     <button
@@ -662,13 +710,17 @@ export default function POSIndex({ products: paginationData, categories, custome
 
                     {/* Toast Notification */}
                     {notice && (
-                        <div className={`hidden md:flex flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm ${
+                        <div
+                            title={notice.text}
+                            className={`hidden md:flex flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm max-w-md ${
                             notice.type === 'success'
                                 ? 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'
+                                : notice.type === 'warning'
+                                ? 'bg-[#FEF3C7] border-[#FCD34D] text-[#92400E]'
                                 : 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]'
                         }`}>
-                            {notice.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                            {notice.text}
+                            {notice.type === 'success' ? <Check className="w-3.5 h-3.5 flex-shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />}
+                            <span className="truncate">{notice.text}</span>
                         </div>
                     )}
 
@@ -746,6 +798,8 @@ export default function POSIndex({ products: paginationData, categories, custome
                 <div className={`md:hidden flex items-center gap-2 p-3 border-b text-xs font-bold ${
                     notice.type === 'success'
                         ? 'bg-[#EAF6EE] border-[#B7E1C5] text-[#2E5A44]'
+                        : notice.type === 'warning'
+                        ? 'bg-[#FEF3C7] border-[#FCD34D] text-[#92400E]'
                         : 'bg-[#FDEEEC] border-[#F5C2C0] text-[#C0392B]'
                 }`}>
                     {notice.text}
@@ -778,14 +832,14 @@ export default function POSIndex({ products: paginationData, categories, custome
                     </div>
 
                     {/* Products Grid — 3 columns compact */}
-                    <div className="flex-1 overflow-y-auto p-2">
+                    <div className="flex-1 overflow-y-auto px-2 py-1.5">
                         {displayedProducts.length === 0 ? (
                             <div className="h-full flex items-center justify-center">
                                 <p className="text-xs text-[#9A978F] font-semibold text-center">لا توجد منتجات</p>
                             </div>
                         ) : (
                             <>
-                                <div className="flex flex-col gap-1.5">
+                                <div className="flex flex-col gap-1">
                                     {displayedProducts.map((product) => (
                                         <POSProductCard
                                             key={product.id}
@@ -835,6 +889,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                             setSelectedCustomer={setSelectedCustomer}
                             isSaving={isSaving}
                             edit_order={edit_order}
+                            orderDate={orderDate}
                         />
                     </div>
                 </div>
