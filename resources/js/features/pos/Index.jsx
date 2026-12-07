@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import axios from 'axios'
 import { router, usePage } from '@inertiajs/react'
 import { SearchInput } from '../../shared/components'
@@ -12,7 +12,11 @@ import { printA5 } from '../../shared/utils/printA5'
 export default function POSIndex({ products: paginationData, categories, customers, pendingCarts, activeCart, activeCustomer, edit_order, recentOrders = [], completed_order }) {
     const { flash, appSettings } = usePage().props
 
-    const defaultCustomer = customers?.find(c => c.name === 'بيع يومي') || null
+    const defaultCustomer = useMemo(() => {
+        const defaultId = appSettings?.default_customer_id
+        if (!defaultId) return null
+        return customers?.find(c => Number(c.id) === Number(defaultId)) || null
+    }, [appSettings?.default_customer_id, customers])
 
     // ── Active cart state (starts from server props or localStorage fallback) ──────────────────────────────
     const [cart, setCart] = useState(() => {
@@ -356,9 +360,12 @@ export default function POSIndex({ products: paginationData, categories, custome
         cartRef.current = cart
         customerRef.current = selectedCustomer
 
+        const hasItems = Array.isArray(cart) && cart.length > 0
+        const isUsingDefaultOnly = !hasItems && (selectedCustomer?.id ?? null) === (defaultCustomer?.id ?? null)
+
         if (!edit_order) {
             try {
-                if (cart && cart.length > 0) {
+                if (hasItems) {
                     localStorage.setItem('pos_active_cart', JSON.stringify(cart))
                 } else {
                     localStorage.removeItem('pos_active_cart')
@@ -366,7 +373,7 @@ export default function POSIndex({ products: paginationData, categories, custome
             } catch (e) {}
 
             try {
-                if (selectedCustomer) {
+                if (selectedCustomer && !isUsingDefaultOnly) {
                     localStorage.setItem('pos_active_customer', JSON.stringify(selectedCustomer))
                 } else {
                     localStorage.removeItem('pos_active_customer')
@@ -388,7 +395,7 @@ export default function POSIndex({ products: paginationData, categories, custome
 
             axios.post('/pos/sync-cart', {
                 items: cart,
-                customer_id: selectedCustomer?.id || null
+                customer_id: isUsingDefaultOnly ? null : (selectedCustomer?.id || null)
             }, {
                 signal: abortControllerRef.current.signal
             }).catch(err => {
@@ -403,7 +410,7 @@ export default function POSIndex({ products: paginationData, categories, custome
                 clearTimeout(syncTimeoutRef.current)
             }
         }
-    }, [cart, selectedCustomer, edit_order])
+    }, [cart, selectedCustomer, edit_order, defaultCustomer])
 
     // Save immediately before navigating away or unmounting
     useEffect(() => {

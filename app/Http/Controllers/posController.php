@@ -109,9 +109,21 @@ class posController extends Controller
                 ];
             })->values();
 
-        $activeCustomer = session('pos_active_customer_id') 
-            ? User::find(session('pos_active_customer_id')) 
-            : null;
+        $activeCustomer = null;
+        if (session('pos_active_customer_id')) {
+            $activeCustomerId = (int) session('pos_active_customer_id');
+            $activeCustomer = $customers->firstWhere('id', $activeCustomerId);
+            if (!$activeCustomer) {
+                $userObj = User::withSum('transactions as balance', 'amount')->find($activeCustomerId);
+                if ($userObj) {
+                    $activeCustomer = [
+                        'id'      => $userObj->id,
+                        'name'    => $userObj->name,
+                        'balance' => floatval($userObj->balance ?? 0),
+                    ];
+                }
+            }
+        }
 
         $editOrder = null;
         if (session()->has('pos_edit_order_id')) {
@@ -948,8 +960,7 @@ class posController extends Controller
     {
         $customerId = session('pos_active_customer_id');
         if (!$customerId) {
-            $defaultCustomer = User::where('name', 'بيع يومي')->first();
-            $customerId = $defaultCustomer?->id ?: 1;
+            $customerId = \App\Models\Setting::getDefaultCustomerId() ?: 1;
         }
 
         // ══════════════════════════════════════════════════════════════════════

@@ -2,20 +2,26 @@ import { useState, useRef, useEffect } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import AppLayout from '../../shared/layouts/AppLayout'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, FileText, Trash2 } from 'lucide-react'
+import { Store, Save, UploadCloud, X, CheckCircle, AlertCircle, Image as ImageIcon, Phone, UserCheck, Search, ChevronDown, User } from 'lucide-react'
 
-export default function SettingsIndex({ settings = {} }) {
+export default function SettingsIndex({ settings = {}, customers = [] }) {
     const { flash, errors } = usePage().props
 
     const [receiptName, setReceiptName] = useState(settings.receipt_name || 'أبو الدهب')
     const [phone1, setPhone1]           = useState(settings.phone1 || '')
     const [phone2, setPhone2]           = useState(settings.phone2 || '')
+    const [defaultCustomerId, setDefaultCustomerId] = useState(
+        settings.default_customer_id ? String(settings.default_customer_id) : ''
+    )
+    const [customerSearch, setCustomerSearch] = useState('')
+    const [showCustomerDropdown, setShowCustomerDropdown] = useState(false)
 
     const [logoFile, setLogoFile]       = useState(null)
     const [logoPreview, setLogoPreview] = useState(settings.receipt_logo_url || null)
     const [logoRemoved, setLogoRemoved] = useState(false)
     const [processing, setProcessing]   = useState(false)
     const fileRef = useRef(null)
+    const customerDropdownRef = useRef(null)
 
     useEffect(() => {
         if (settings.receipt_logo_url) {
@@ -26,7 +32,25 @@ export default function SettingsIndex({ settings = {} }) {
         if (settings.receipt_name) setReceiptName(settings.receipt_name)
         if (settings.phone1 !== undefined) setPhone1(settings.phone1 || '')
         if (settings.phone2 !== undefined) setPhone2(settings.phone2 || '')
+        if (settings.default_customer_id !== undefined) {
+            setDefaultCustomerId(settings.default_customer_id ? String(settings.default_customer_id) : '')
+        }
     }, [settings])
+
+    useEffect(() => {
+        const handleOutsideClick = (e) => {
+            if (customerDropdownRef.current && !customerDropdownRef.current.contains(e.target)) {
+                setShowCustomerDropdown(false)
+            }
+        }
+        document.addEventListener('mousedown', handleOutsideClick)
+        return () => document.removeEventListener('mousedown', handleOutsideClick)
+    }, [])
+
+    const selectedDefaultCustomer = customers.find(c => String(c.id) === String(defaultCustomerId)) || null
+    const filteredCustomers = customers.filter(c =>
+        c.name.toLowerCase().includes(customerSearch.toLowerCase())
+    )
 
     const handleLogoChange = (e) => {
         const file = e.target.files[0]
@@ -60,6 +84,7 @@ export default function SettingsIndex({ settings = {} }) {
             receipt_name: receiptName,
             phone1: phone1,
             phone2: phone2,
+            default_customer_id: defaultCustomerId || '',
             receipt_logo: logoFile,
             remove_logo: logoRemoved && !logoFile ? '1' : '0',
             reset_default_logo: (logoPreview === '/images/receipt-logo.png' && !logoFile) ? '1' : '0',
@@ -70,6 +95,15 @@ export default function SettingsIndex({ settings = {} }) {
                 setLogoFile(null)
                 setLogoRemoved(false)
                 if (fileRef.current) fileRef.current.value = ''
+                try {
+                    const savedCart = localStorage.getItem('pos_active_cart')
+                    const parsedCart = savedCart ? JSON.parse(savedCart) : []
+                    if (!Array.isArray(parsedCart) || parsedCart.length === 0) {
+                        localStorage.removeItem('pos_active_customer')
+                    }
+                } catch (e) {
+                    localStorage.removeItem('pos_active_customer')
+                }
             },
             onFinish: () => setProcessing(false),
         })
@@ -81,7 +115,7 @@ export default function SettingsIndex({ settings = {} }) {
     const blurStyle  = { borderColor: '#E2E0DA', boxShadow: 'none' }
 
     return (
-        <AppLayout title="الإعدادات" subtitle="إعدادات الفاتورة وبيانات المحل">
+        <AppLayout title="الإعدادات" subtitle="إعدادات الفاتورة ونقطة البيع وبيانات المحل">
             <div className="max-w-2xl mx-auto" dir="rtl">
 
                 {/* Flash messages */}
@@ -274,6 +308,149 @@ export default function SettingsIndex({ settings = {} }) {
                                 </p>
                             )}
                         </div>
+                    </div>
+
+                    {/* POS Section header */}
+                    <div className="flex items-center gap-3 mb-2 pt-2">
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: '#EEF4F1' }}>
+                            <UserCheck className="w-5 h-5" style={{ color: '#2E5A44' }} />
+                        </div>
+                        <div>
+                            <h2 className="text-base font-bold" style={{ color: '#1A2D23' }}>إعدادات نقطة البيع (POS)</h2>
+                            <p className="text-xs" style={{ color: '#9A978F' }}>تحديد العميل الافتراضي في شاشة البيع</p>
+                        </div>
+                    </div>
+
+                    {/* POS Default Customer Card */}
+                    <div className="rounded-2xl p-6" style={{ backgroundColor: '#FFFFFF', border: '1px solid #EAE8E2' }}>
+                        <label className="block text-sm font-bold mb-2" style={{ color: '#1A2D23' }}>
+                            العميل الافتراضي في الـ POS
+                        </label>
+                        <p className="text-xs mb-3" style={{ color: '#9A978F' }}>
+                            سيتم تحديد هذا العميل تلقائياً عند فتح شاشة نقطة البيع أو بعد إتمام كل طلب أو تفريغ السلة
+                        </p>
+
+                        <div className="relative" ref={customerDropdownRef}>
+                            <button
+                                type="button"
+                                onClick={() => setShowCustomerDropdown(v => !v)}
+                                className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all text-right cursor-pointer"
+                                style={{
+                                    backgroundColor: '#F4F3EF',
+                                    border: showCustomerDropdown ? '1.5px solid #3A7259' : '1.5px solid #E2E0DA',
+                                    color: selectedDefaultCustomer ? '#1A2D23' : '#9A978F',
+                                    boxShadow: showCustomerDropdown ? '0 0 0 3px rgba(58,114,89,0.1)' : 'none',
+                                }}
+                            >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <User className="w-4 h-4 flex-shrink-0" style={{ color: '#2E5A44' }} />
+                                    <span className="truncate font-semibold">
+                                        {selectedDefaultCustomer
+                                            ? selectedDefaultCustomer.name
+                                            : 'بدون عميل افتراضي (اختيار يدوي في كل طلب)'}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-shrink-0">
+                                    {selectedDefaultCustomer && (
+                                        <span
+                                            role="button"
+                                            tabIndex={0}
+                                            title="إلغاء تحديد العميل الافتراضي"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                setDefaultCustomerId('')
+                                                setCustomerSearch('')
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.stopPropagation()
+                                                    setDefaultCustomerId('')
+                                                    setCustomerSearch('')
+                                                }
+                                            }}
+                                            className="p-1 rounded-lg hover:bg-[#E2E0DA] transition-colors"
+                                        >
+                                            <X className="w-3.5 h-3.5 text-[#5C5950]" />
+                                        </span>
+                                    )}
+                                    <ChevronDown className={`w-4 h-4 text-[#9A978F] transition-transform duration-200 ${showCustomerDropdown ? 'rotate-180' : ''}`} />
+                                </div>
+                            </button>
+
+                            {showCustomerDropdown && (
+                                <div className="mt-2 bg-white border border-[#EAE8E2] rounded-xl shadow-lg overflow-hidden">
+                                    <div className="p-2.5 border-b border-[#F0EDE8]">
+                                        <div className="relative">
+                                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9A978F]" />
+                                            <input
+                                                type="text"
+                                                value={customerSearch}
+                                                onChange={(e) => setCustomerSearch(e.target.value)}
+                                                placeholder="ابحث عن عميل..."
+                                                autoFocus
+                                                className="w-full pr-9 pl-3 py-2 text-sm rounded-lg border border-[#E2E0DA] focus:outline-none focus:border-[#3A7259] text-right"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="max-h-56 overflow-y-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setDefaultCustomerId('')
+                                                setCustomerSearch('')
+                                                setShowCustomerDropdown(false)
+                                            }}
+                                            className={`w-full text-right px-4 py-2.5 text-sm hover:bg-[#FAF9F6] transition-colors flex items-center justify-between border-b border-[#F4F3EF] ${
+                                                !defaultCustomerId ? 'bg-[#EEF4F1] font-bold text-[#2E5A44]' : 'text-[#5C5950]'
+                                            }`}
+                                        >
+                                            <span>بدون عميل افتراضي (اختيار يدوي)</span>
+                                            {!defaultCustomerId && <CheckCircle className="w-4 h-4 text-[#2E5A44]" />}
+                                        </button>
+
+                                        {filteredCustomers.length === 0 ? (
+                                            <div className="py-6 text-center text-xs text-[#9A978F]">
+                                                لا يوجد عملاء مطابقون
+                                            </div>
+                                        ) : (
+                                            filteredCustomers.map((c) => {
+                                                const isSelected = String(c.id) === String(defaultCustomerId)
+                                                return (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setDefaultCustomerId(String(c.id))
+                                                            setCustomerSearch('')
+                                                            setShowCustomerDropdown(false)
+                                                        }}
+                                                        className={`w-full text-right px-4 py-2.5 text-sm hover:bg-[#FAF9F6] transition-colors flex items-center justify-between border-b border-[#F9F7F4] last:border-0 ${
+                                                            isSelected ? 'bg-[#EEF4F1] font-bold text-[#2E5A44]' : 'text-[#1A2D23]'
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center gap-2.5">
+                                                            <div className="w-6 h-6 rounded-full bg-[#D5E6DC] flex items-center justify-center flex-shrink-0">
+                                                                <User className="w-3 h-3 text-[#2E5A44]" />
+                                                            </div>
+                                                            <span>{c.name}</span>
+                                                        </div>
+                                                        {isSelected && <CheckCircle className="w-4 h-4 text-[#2E5A44]" />}
+                                                    </button>
+                                                )
+                                            })
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {errors?.default_customer_id && (
+                            <p className="text-xs mt-1.5 text-[#C0392B] font-bold">
+                                {errors.default_customer_id}
+                            </p>
+                        )}
                     </div>
 
 

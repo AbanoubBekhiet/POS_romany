@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cart;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class SettingsController extends Controller
@@ -41,8 +44,16 @@ class SettingsController extends Controller
             $isStaticLogo = true;
         }
 
-        $phone1         = Setting::get('phone1', '');
-        $phone2         = Setting::get('phone2', '');
+        $phone1            = Setting::get('phone1', '');
+        $phone2            = Setting::get('phone2', '');
+        $defaultCustomerId = Setting::getDefaultCustomerId();
+        $customers         = User::where('role', 'customer')
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn($c) => [
+                'id'   => $c->id,
+                'name' => $c->name,
+            ]);
 
         return Inertia::render('settings/Index', [
             'settings' => [
@@ -53,27 +64,51 @@ class SettingsController extends Controller
 
                 'phone1'              => $phone1,
                 'phone2'              => $phone2,
+                'default_customer_id' => $defaultCustomerId,
             ],
+            'customers' => $customers,
         ]);
     }
 
     public function update(Request $request)
     {
         $request->validate([
-            'receipt_name' => 'required|string|max:255',
-            'receipt_logo' => 'nullable|file|mimes:png,jpg,jpeg,gif,svg,webp|max:10240',
+            'receipt_name'        => 'required|string|max:255',
+            'receipt_logo'        => 'nullable|file|mimes:png,jpg,jpeg,gif,svg,webp|max:10240',
 
-            'phone1'       => 'nullable|string|max:30',
-            'phone2'       => 'nullable|string|max:30',
+            'phone1'              => 'nullable|string|max:30',
+            'phone2'              => 'nullable|string|max:30',
+            'default_customer_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where(fn($q) => $q->where('role', 'customer')),
+            ],
         ], [
-            'receipt_logo.max'   => 'حجم الشعار يجب ألا يتجاوز 10 ميجابايت',
-            'receipt_logo.mimes' => 'صيغة الشعار يجب أن تكون صورة (PNG, JPG, JPEG, WEBP, GIF, SVG)',
+            'receipt_logo.max'           => 'حجم الشعار يجب ألا يتجاوز 10 ميجابايت',
+            'receipt_logo.mimes'         => 'صيغة الشعار يجب أن تكون صورة (PNG, JPG, JPEG, WEBP, GIF, SVG)',
+            'default_customer_id.exists' => 'العميل الافتراضي المختار غير موجود',
         ]);
 
         Setting::set('receipt_name', $request->receipt_name);
 
         Setting::set('phone1', $request->phone1 ?? '');
         Setting::set('phone2', $request->phone2 ?? '');
+
+        $oldDefaultCustomerId = (string) (Setting::getDefaultCustomerId() ?? '');
+        $newDefaultCustomerId = $request->filled('default_customer_id')
+            ? (string) $request->input('default_customer_id')
+            : '';
+        Setting::set('default_customer_id', $newDefaultCustomerId);
+
+        // Clear cached active POS customer when cart is empty so the new default takes effect immediately
+        if (
+            $newDefaultCustomerId !== $oldDefaultCustomerId &&
+            auth()->check() &&
+            !session()->has('pos_edit_order_id') &&
+            !Cart::where('user_id', auth()->id())->exists()
+        ) {
+            session()->forget('pos_active_customer_id');
+        }
 
         if ($request->hasFile('receipt_logo')) {
             // Delete old logo file

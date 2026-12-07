@@ -84,8 +84,9 @@ class HandleInertiaRequests extends Middleware
                 $receiptLogoUrl = '/images/receipt-logo.png?v=' . $version;
             }
 
-            $phone1         = \App\Models\Setting::where('key', 'phone1')->value('value') ?? '';
-            $phone2         = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
+            $phone1            = \App\Models\Setting::where('key', 'phone1')->value('value') ?? '';
+            $phone2            = \App\Models\Setting::where('key', 'phone2')->value('value') ?? '';
+            $defaultCustomerId = \App\Models\Setting::getDefaultCustomerId();
             return [
                 'receipt_name'        => $receiptName,
                 'receipt_logo_url'    => $receiptLogoUrl,
@@ -93,6 +94,7 @@ class HandleInertiaRequests extends Middleware
 
                 'phone1'              => $phone1,
                 'phone2'              => $phone2,
+                'default_customer_id' => $defaultCustomerId,
             ];
         } catch (\Exception $e) {
             return [
@@ -102,6 +104,7 @@ class HandleInertiaRequests extends Middleware
 
                 'phone1'              => '',
                 'phone2'              => '',
+                'default_customer_id' => null,
             ];
         }
     }

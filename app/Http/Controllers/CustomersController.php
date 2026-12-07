@@ -151,6 +151,9 @@ class CustomersController extends Controller
             }
             
             $user->delete();
+            if (\App\Models\Setting::get('default_customer_id') == $id) {
+                \App\Models\Setting::set('default_customer_id', '');
+            }
             session()->flash('success', 'تم حذف العميل بنجاح!');
         } catch (\Exception $e) {
             Log::error("Failed to delete customer {$id}: " . $e->getMessage());
