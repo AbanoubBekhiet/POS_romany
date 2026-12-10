@@ -30,55 +30,46 @@ class ProductsController extends Controller
             $query->where('category_id', $categoryId);
         }
         
-        $paginator = $query->latest()->simplePaginate(18);
+        $paginator = $query->latest()->simplePaginate(35);
         
-        // جلب آخر مورد لكل منتج
+        // جلب آخر مورد وعدد مرات التوريد لكل منتج
         try {
-            // في وضع NativePHP نستخدم الـ connection المخصص، وإلا نقرأ من database.sqlite الحالي
-            if (env('NATIVEPHP_RUNNING')) {
-                $dbConn = DB::connection('nativephp');
-            } else {
-                // في وضع dev: نحاول نقرأ من nativephp.sqlite مباشرة
-                $nativePath = base_path('database/nativephp.sqlite');
-                if (file_exists($nativePath)) {
-                    config(['database.connections.nativephp_fallback' => [
-                        'driver'   => 'sqlite',
-                        'database' => $nativePath,
-                        'prefix'   => '',
-                    ]]);
-                    $dbConn = DB::connection('nativephp_fallback');
-                } else {
-                    $dbConn = DB::connection();
-                }
-            }
-            $supplierMap = $dbConn->table('received_order_items as roi')
+            $dbConn = $this->getSupplierDbConnection();
+            $supplierRows = $dbConn->table('received_order_items as roi')
                 ->join('received_orders as ro', 'ro.id', '=', 'roi.received_order_id')
                 ->join('suppliers as s', 's.id', '=', 'ro.supplier_id')
                 ->select('roi.product_id', 's.name as supplier_name')
                 ->orderByDesc('ro.created_at')
-                ->get()
+                ->orderByDesc('ro.id')
+                ->orderByDesc('roi.id')
+                ->get();
+
+            $supplierMap = $supplierRows
                 ->unique('product_id')
                 ->pluck('supplier_name', 'product_id');
+            $supplierCountMap = $supplierRows->countBy('product_id');
         } catch (\Exception $e) {
             $supplierMap = collect();
+            $supplierCountMap = collect();
         }
 
-        $products = collect($paginator->items())->map(function($product) use ($supplierMap) {
+        $products = collect($paginator->items())->map(function($product) use ($supplierMap, $supplierCountMap) {
             $media = $product->getFirstMedia('products');
             $imageUrl = $media ? route('app-storage.show', ['id' => $media->id, 'filename' => $media->file_name]) : null;
             return [
-                'id'                    => $product->id,
-                'name'                  => $product->name,
-                'price'                 => floatval($product->price),
-                'cost_price'            => floatval($product->cost_price),
-                'description'           => $product->description,
-                'stock'                 => floatval($product->stock),
-                'unit'                  => $product->unit,
+                'id'                      => $product->id,
+                'name'                    => $product->name,
+                'price'                   => floatval($product->price),
+                'cost_price'              => floatval($product->cost_price),
+                'description'             => $product->description,
+                'stock'                   => floatval($product->stock),
+                'unit'                    => $product->unit,
                 'number_of_items_in_unit' => intval($product->number_of_items_in_unit),
-                'category_id'           => $product->category_id,
-                'category_name'         => $product->category ? $product->category->name : 'بدون قسم',
-                'image_url'             => $imageUrl,
-                'supplier_name'         => $supplierMap->get($product->id) ?? null,
+                'category_id'             => $product->category_id,
+                'category_name'           => $product->category ? $product->category->name : 'بدون قسم',
+                'image_url'               => $imageUrl,
+                'supplier_name'           => $supplierMap->get($product->id) ?? null,
+                'suppliers_records_count' => intval($supplierCountMap->get($product->id) ?? 0),
             ];
         });
         
@@ -358,6 +349,149 @@ class ProductsController extends Controller
         ]);
 
         return $pdf->download('products.pdf');
+    }
+
+    /**
+     * Return paginated supplier delivery history (newest to oldest, 15 per page) for a single product.
+     */
+    public function suppliersHistory(Request $request, $id)
+    {
+        $product = Product::with('category')->findOrFail($id);
+        $perPage = 15;
+        $page    = max(1, intval($request->input('page', 1)));
+
+        $totalCount           = 0;
+        $uniqueSuppliersCount = 0;
+        $totalQuantity        = 0.0;
+        $latestPrice          = null;
+
+        try {
+            $dbConn = $this->getSupplierDbConnection();
+
+            $baseQuery = $dbConn->table('received_order_items as roi')
+                ->join('received_orders as ro', 'ro.id', '=', 'roi.received_order_id')
+                ->join('suppliers as s', 's.id', '=', 'ro.supplier_id')
+                ->where('roi.product_id', $product->id);
+
+            $agg = (clone $baseQuery)
+                ->selectRaw('COUNT(*) as total_count, COUNT(DISTINCT ro.supplier_id) as unique_suppliers, COALESCE(SUM(roi.quantity), 0) as total_qty')
+                ->first();
+
+            $totalCount           = intval($agg->total_count ?? 0);
+            $uniqueSuppliersCount = intval($agg->unique_suppliers ?? 0);
+            $totalQuantity        = floatval($agg->total_qty ?? 0);
+
+            if ($totalCount > 0) {
+                $latestRow = (clone $baseQuery)
+                    ->orderByDesc('ro.created_at')
+                    ->orderByDesc('ro.id')
+                    ->orderByDesc('roi.id')
+                    ->select('roi.price')
+                    ->first();
+                $latestPrice = $latestRow ? floatval($latestRow->price) : null;
+            }
+
+            $rows = (clone $baseQuery)
+                ->select(
+                    'roi.id',
+                    'roi.received_order_id',
+                    'roi.quantity',
+                    'roi.price',
+                    'roi.total_price',
+                    'ro.payment_type',
+                    'ro.notes',
+                    'ro.created_at',
+                    's.id as supplier_id',
+                    's.name as supplier_name',
+                    's.phone as supplier_phone'
+                )
+                ->orderByDesc('ro.created_at')
+                ->orderByDesc('ro.id')
+                ->orderByDesc('roi.id')
+                ->forPage($page, $perPage)
+                ->get();
+
+            $records = $rows->map(function ($row) {
+                $dateFormatted = '—';
+                if (!empty($row->created_at)) {
+                    try {
+                        $dateFormatted = \Carbon\Carbon::parse($row->created_at)
+                            ->locale('ar')
+                            ->translatedFormat('Y-m-d · g:i a');
+                    } catch (\Exception $e) {
+                        $dateFormatted = (string) $row->created_at;
+                    }
+                }
+
+                return [
+                    'id'                => intval($row->id),
+                    'received_order_id' => intval($row->received_order_id),
+                    'supplier_id'       => intval($row->supplier_id),
+                    'supplier_name'     => $row->supplier_name,
+                    'supplier_phone'    => $row->supplier_phone ?? null,
+                    'quantity'          => floatval($row->quantity),
+                    'price'             => floatval($row->price),
+                    'total_price'       => floatval($row->total_price),
+                    'payment_type'      => $row->payment_type ?? 'cash',
+                    'notes'             => $row->notes ?? null,
+                    'date'              => $dateFormatted,
+                    'raw_date'          => $row->created_at,
+                ];
+            })->values();
+        } catch (\Exception $e) {
+            \Log::error("Failed to fetch supplier history for product {$id}: " . $e->getMessage());
+            $records = collect();
+        }
+
+        $hasMore = ($page * $perPage) < $totalCount;
+
+        return response()->json([
+            'product' => [
+                'id'            => $product->id,
+                'name'          => $product->name,
+                'unit'          => $product->unit,
+                'category_name' => $product->category?->name ?? 'بدون قسم',
+                'current_price' => floatval($product->price),
+                'cost_price'    => floatval($product->cost_price),
+                'stock'         => floatval($product->stock),
+            ],
+            'summary' => [
+                'total_count'            => $totalCount,
+                'unique_suppliers_count' => $uniqueSuppliersCount,
+                'total_quantity'         => $totalQuantity,
+                'latest_price'           => $latestPrice,
+            ],
+            'pagination' => [
+                'current_page' => $page,
+                'per_page'     => $perPage,
+                'total'        => $totalCount,
+                'has_more'     => $hasMore,
+                'next_page'    => $hasMore ? $page + 1 : null,
+            ],
+            'records' => $records,
+        ]);
+    }
+
+    private function getSupplierDbConnection()
+    {
+        if (app()->environment('testing')) {
+            return DB::connection();
+        }
+        if (env('NATIVEPHP_RUNNING')) {
+            return DB::connection('nativephp');
+        }
+
+        $nativePath = base_path('database/nativephp.sqlite');
+        if (file_exists($nativePath)) {
+            config(['database.connections.nativephp_fallback' => [
+                'driver'   => 'sqlite',
+                'database' => $nativePath,
+                'prefix'   => '',
+            ]]);
+            return DB::connection('nativephp_fallback');
+        }
+
+        return DB::connection();
     }
 }
 

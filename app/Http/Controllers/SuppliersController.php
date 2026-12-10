@@ -501,6 +501,138 @@ class SuppliersController extends Controller
         }
     }
 
+    // ── All Supplier Orders Page (طلبات الموردين) ────────────────────────────
+
+    public function allReceivedOrdersIndex(Request $request)
+    {
+        $search = $request->input('search');
+
+        $query = ReceivedOrder::with(['supplier', 'items.product.category'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('id', 'like', '%' . $search . '%')
+                  ->orWhere('notes', 'like', '%' . $search . '%')
+                  ->orWhereHas('supplier', function ($sq) use ($search) {
+                      $sq->where('name', 'like', '%' . $search . '%')
+                         ->orWhere('phone', 'like', '%' . $search . '%')
+                         ->orWhere('contact_name', 'like', '%' . $search . '%');
+                  })
+                  ->orWhereHas('items.product', function ($pq) use ($search) {
+                      $pq->where('name', 'like', '%' . $search . '%');
+                  });
+            });
+        }
+
+        $totalCount = (clone $query)->count();
+        $paginator = $query->simplePaginate(15, ['*'], 'page', max(1, intval($request->input('page', 1))));
+
+        $orders = collect($paginator->items())->map(fn($order) => $this->formatReceivedOrder($order, true, false));
+
+        return Inertia::render('suppliers/AllOrders', [
+            'orders' => [
+                'data'         => $orders,
+                'next_page'    => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'current_page' => $paginator->currentPage(),
+            ],
+            'total_count' => $totalCount,
+            'filters' => [
+                'search' => $search,
+            ],
+        ]);
+    }
+
+    public function showReceivedOrder($id)
+    {
+        $order = ReceivedOrder::with(['supplier', 'items.product.category'])->findOrFail($id);
+
+        return response()->json([
+            'order' => $this->formatReceivedOrder($order, true, true),
+        ]);
+    }
+
+    public function destroyReceivedOrder($id)
+    {
+        $order = ReceivedOrder::with('items')->findOrFail($id);
+
+        DB::beginTransaction();
+        try {
+            foreach ($order->items as $item) {
+                Product::where('id', $item->product_id)->decrement('stock', $item->quantity);
+            }
+
+            SupplierTransaction::where('received_order_id', $order->id)->delete();
+
+            $order->items()->delete();
+            $order->delete();
+
+            DB::commit();
+            session()->flash('success', 'تم حذف طلب التوريد بنجاح وخصم الكميات من المخزن.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to delete received order {$id}: " . $e->getMessage());
+            session()->flash('error', 'حدث خطأ أثناء حذف طلب التوريد.');
+        }
+
+        return redirect()->back();
+    }
+
+    private function formatReceivedOrder(ReceivedOrder $order, bool $withItems = false, bool $withBalance = false): array
+    {
+        $supplier = $order->supplier;
+        $totalQty = $order->items->sum(fn($i) => floatval($i->quantity));
+        $paymentType = $order->payment_type ?? 'cash';
+
+        $supplierBalance = 0.0;
+        if ($withBalance && $supplier) {
+            $supplierBalance = floatval(
+                SupplierTransaction::where('supplier_id', $supplier->id)->sum('amount')
+            );
+        }
+
+        $base = [
+            'id'               => '#' . $order->id,
+            'raw_id'           => $order->id,
+            'supplier_id'      => $order->supplier_id,
+            'supplier'         => $supplier?->name ?? 'مورد غير معروف',
+            'contact_name'     => $supplier?->contact_name ?? '',
+            'supplier_phone'   => $supplier?->phone ?? '',
+            'supplier_address' => $supplier?->address ?? '',
+            'supplier_balance' => $supplierBalance,
+            'items_count'      => $order->items->count(),
+            'total_quantity'   => round($totalQty, 2),
+            'total_price'      => floatval($order->total_price),
+            'total_formatted'  => number_format(floatval($order->total_price), 2) . ' ج.م',
+            'payment_type'     => $paymentType,
+            'payment_label'    => $paymentType === 'credit' ? 'آجل' : 'كاش',
+            'notes'            => $order->notes ?? '',
+            'date'             => $order->created_at
+                ? $order->created_at->locale('ar')->translatedFormat('Y-m-d · g:i a')
+                : '—',
+        ];
+
+        if ($withItems) {
+            $base['products'] = $order->items->map(function ($item) {
+                $product = $item->product;
+                return [
+                    'id'                      => $item->product_id,
+                    'item_id'                 => $item->id,
+                    'name'                    => $product?->name ?? 'منتج محذوف',
+                    'category_name'           => $product?->category?->name ?? '',
+                    'unit'                    => $product?->unit ?? '',
+                    'number_of_items_in_unit' => intval($product?->number_of_items_in_unit ?? 1),
+                    'quantity'                => floatval($item->quantity),
+                    'price'                   => floatval($item->price),
+                    'total_price'             => floatval($item->total_price),
+                ];
+            })->values()->toArray();
+        }
+
+        return $base;
+    }
+
     // ── Supplier Accounts (حسابات الموردين) ──────────────────────────────────
 
     public function accountsIndex(Request $request)

@@ -16,6 +16,7 @@ import {
     Wallet,
     Building2,
     Scale,
+    FileText,
 } from 'lucide-react'
 
 const navItems = [
@@ -28,6 +29,7 @@ const navItems = [
     { name: 'الطلبات',    icon: ClipboardList,   href: '/orders' },
     { name: 'الموردين',   icon: Truck,           href: '/suppliers' },
     { name: 'حسابات الموردين', icon: Building2, href: '/suppliers-accounts' },
+    { name: 'طلبات الموردين',  icon: FileText,  href: '/suppliers-orders' },
     { name: 'الإحصائيات', icon: BarChart3,       href: '/statistics' },
     { name: 'الإعدادات',  icon: Settings,        href: '/settings' },
 ]
@@ -36,8 +38,8 @@ export default function Sidebar({ collapsed, onToggle }) {
     const { url } = usePage()
 
     const isActive = (href) => {
-        if (href === '/') return url === '/'
-        return url.startsWith(href)
+        if (href === '/') return url === '/' || url.startsWith('/?')
+        return url === href || url.startsWith(href + '/') || url.startsWith(href + '?')
     }
 
     return (

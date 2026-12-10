@@ -6,7 +6,8 @@ import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import ProductCard from './components/ProductCard'
 import CategoryFilter from './components/CategoryFilter'
 import ExportModal from './components/ExportModal'
-import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff, AlertTriangle, Truck } from 'lucide-react'
+import SupplierHistoryModal from './components/SupplierHistoryModal'
+import { Plus, LayoutGrid, List, Edit2, Trash2, X, Image as ImageIcon, UploadCloud, Info, Download, FileOutput, Eye, EyeOff, AlertTriangle, Truck, History } from 'lucide-react'
 
 export default function ProductsIndex({ products = { data: [], current_page: 1, next_page: null }, total_count = 0, categories = [], unitsList = [], filters = {} }) {
     const { flash } = usePage().props
@@ -44,6 +45,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
     const [importFile, setImportFile] = useState(null)
     const [isExportOpen, setIsExportOpen] = useState(false)
     const [deleteTarget, setDeleteTarget] = useState(null)
+    const [historyProduct, setHistoryProduct] = useState(null)
 
     // Infinite Scroll States
     const [loadedProducts, setLoadedProducts] = useState(products.data || [])
@@ -280,7 +282,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
             {/* Status/Flash Alerts */}
             {alert && (
                 <div 
-                    className="p-4 rounded-xl text-sm font-semibold text-center mb-6 border transition-all animate-fade-in relative flex items-center justify-between gap-4"
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold text-center mb-3 border transition-all animate-fade-in relative flex items-center justify-between gap-4"
                     style={{
                         backgroundColor: alert.type === 'success' ? '#EBF5EF' : '#FDEEEC',
                         borderColor: alert.type === 'success' ? '#ADCBBB' : '#E8A09A',
@@ -299,7 +301,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
             )}
 
             {/* Toolbar */}
-            <div className="flex flex-col gap-4 mb-6" dir="rtl">
+            <div className="flex flex-col gap-2.5 mb-3" dir="rtl">
                 {/* Row 1: Categories */}
                 <div className="w-full">
                     <CategoryFilter
@@ -310,7 +312,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                 </div>
                 
                 {/* Row 2: Search and Actions */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex-1 flex items-center gap-2">
                         <SearchInput
                             placeholder="البحث عن المنتجات..."
@@ -320,7 +322,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                         />
                         <button
                             onClick={toggleCostPrice}
-                            className="p-2.5 rounded-xl border border-[#EAE8E2] text-[#7C7870] hover:bg-[#FAF9F6] transition-colors bg-white flex items-center justify-center shadow-sm"
+                            className="p-2 rounded-xl border border-[#EAE8E2] text-[#7C7870] hover:bg-[#FAF9F6] transition-colors bg-white flex items-center justify-center shadow-sm"
                             title={showCostPrice ? "إخفاء سعر التكلفة" : "إظهار سعر التكلفة"}
                         >
                             {showCostPrice ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -329,14 +331,14 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                     <div className="flex flex-wrap items-center gap-2">
                         <button
                             onClick={() => setIsExportOpen(true)}
-                            className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#EAE8E2] text-[#7C7870] transition-all hover:bg-[#FAF9F6] active:scale-95 flex items-center justify-center gap-2"
+                            className="px-3.5 py-2 rounded-xl font-bold text-sm border border-[#EAE8E2] text-[#7C7870] transition-all hover:bg-[#FAF9F6] active:scale-95 flex items-center justify-center gap-2"
                         >
                             <FileOutput className="w-4 h-4" />
                             تصدير المنتجات
                         </button>
                         <button
                             onClick={() => setIsImportOpen(true)}
-                            className="px-4 py-2.5 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
+                            className="px-3.5 py-2 rounded-xl font-bold text-sm border border-[#2E5A44] text-[#2E5A44] transition-all hover:bg-[#EEF4F1] active:scale-95 flex items-center justify-center gap-2"
                         >
                             <UploadCloud className="w-4 h-4" />
                             استيراد من إكسل (CSV)
@@ -351,57 +353,63 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                     <table className="w-full text-right">
                         <thead>
                             <tr className="border-b border-[#EAE8E2]" style={{ backgroundColor: '#FAF9F6' }}>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 w-16">#</th>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">المنتج</th>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden sm:table-cell">القسم</th>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">المورد</th>
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">سعر البيع</th>
-                                {showCostPrice && <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden lg:table-cell">سعر التكلفة</th>}
-                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3 hidden md:table-cell">المخزون</th>
-                                <th className="text-left text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-6 py-3">الخيارات</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2 w-12">#</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2">المنتج</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2 hidden sm:table-cell">القسم</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2 hidden lg:table-cell">آخر مورد</th>
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2">سعر البيع</th>
+                                {showCostPrice && <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2 hidden lg:table-cell">سعر التكلفة</th>}
+                                <th className="text-right text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2 hidden md:table-cell">المخزون</th>
+                                <th className="text-left text-xs font-semibold text-[#9A978F] uppercase tracking-wider px-3 py-2">الخيارات</th>
                             </tr>
                         </thead>
                         <tbody>
                             {loadedProducts.map((product, index) => (
-                                <tr key={product.id} className="border-b border-[#FAF9F6] hover:bg-[#FAF9F6]/50 transition-colors">
-                                    <td className="px-6 py-4 text-sm font-semibold text-[#7C7870]">{index + 1}</td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
+                                <tr key={product.id} className="border-b border-[#F2F0EB] hover:bg-[#FAF9F6]/70 transition-colors">
+                                    <td className="px-3 py-1 text-xs font-semibold text-[#7C7870]">{index + 1}</td>
+                                    <td className="px-3 py-1">
+                                        <div className="flex items-center gap-2.5">
                                             {product.image_url ? (
                                                 <img 
                                                     src={product.image_url} 
                                                     alt={product.name} 
-                                                    className="w-10 h-10 rounded-xl object-cover border border-[#EAE8E2]"
+                                                    className="w-7 h-7 rounded-lg object-cover border border-[#EAE8E2] flex-shrink-0"
                                                 />
                                             ) : (
-                                                <div className="w-10 h-10 rounded-xl bg-[#EEF4F1] flex items-center justify-center">
-                                                    <ImageIcon className="w-5 h-5 text-[#2E5A44]" />
+                                                <div className="w-7 h-7 rounded-lg bg-[#EEF4F1] flex items-center justify-center flex-shrink-0">
+                                                    <ImageIcon className="w-3.5 h-3.5 text-[#2E5A44]" />
                                                 </div>
                                             )}
-                                            <span className="text-sm font-semibold text-[#1A2D23]">{product.name}</span>
+                                            <span className="text-sm font-semibold text-[#1A2D23] leading-tight">{product.name}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-[#7C7870] hidden sm:table-cell">{product.category_name}</td>
-                                    <td className="px-6 py-4 hidden lg:table-cell">
+                                    <td className="px-3 py-1 text-xs font-medium text-[#7C7870] hidden sm:table-cell whitespace-nowrap">{product.category_name}</td>
+                                    <td className="px-3 py-1 hidden lg:table-cell whitespace-nowrap">
                                         {product.supplier_name ? (
-                                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => setHistoryProduct(product)}
+                                                title="اضغط لعرض سجل توريدات الموردين"
+                                                className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full hover:opacity-85 transition-opacity cursor-pointer"
+                                                style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8' }}
+                                            >
                                                 <Truck className="w-3 h-3" />
                                                 {product.supplier_name}
-                                            </span>
+                                            </button>
                                         ) : (
                                             <span className="text-xs text-[#B8B5AE]">—</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-sm font-bold text-[#1A2D23]">{product.price.toFixed(2)}</td>
+                                    <td className="px-3 py-1 text-sm font-bold text-[#1A2D23] whitespace-nowrap">{product.price.toFixed(2)}</td>
                                     {showCostPrice && (
-                                        <td className="px-6 py-4 hidden lg:table-cell">
+                                        <td className="px-3 py-1 hidden lg:table-cell whitespace-nowrap">
                                             {product.cost_price > 0
-                                                ? <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>{product.cost_price.toFixed(2)} ج.م</span>
+                                                ? <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>{product.cost_price.toFixed(2)} ج.م</span>
                                                 : <span className="text-xs text-[#B8B5AE]">—</span>
                                             }
                                         </td>
                                     )}
-                                    <td className="px-6 py-4 text-sm text-[#7C7870] hidden md:table-cell">
+                                    <td className="px-3 py-1 text-xs font-medium text-[#7C7870] hidden md:table-cell whitespace-nowrap">
                                         {product.stock === 0 ? (
                                             <span className="text-[#C0392B] font-semibold">نفذت الكمية</span>
                                         ) : product.stock <= 5 ? (
@@ -410,18 +418,34 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                                             <span>{Number(product.stock).toLocaleString('en-US')} {product.unit}</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-left">
-                                        <div className="flex items-center justify-end gap-2">
+                                    <td className="px-3 py-1 text-left whitespace-nowrap">
+                                        <div className="flex items-center justify-end gap-1">
                                             <button
+                                                type="button"
+                                                onClick={() => setHistoryProduct(product)}
+                                                className={`p-1 rounded-lg transition-colors flex items-center gap-1 ${
+                                                    product.suppliers_records_count > 0
+                                                        ? 'text-[#1D4ED8] hover:bg-[#EFF6FF]'
+                                                        : 'text-[#7C7870] hover:bg-[#FAF9F6] hover:text-[#1D4ED8]'
+                                                }`}
+                                                title={product.suppliers_records_count > 0
+                                                    ? `تفاصيل وسجل الموردين (${product.suppliers_records_count} توريدة)`
+                                                    : 'تفاصيل وسجل الموردين'}
+                                            >
+                                                <History className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => openEditModal(product)}
-                                                className="p-1.5 rounded-lg hover:bg-[#FAF9F6] text-[#7C7870] hover:text-[#2E5A44] transition-colors"
+                                                className="p-1 rounded-lg hover:bg-[#FAF9F6] text-[#7C7870] hover:text-[#2E5A44] transition-colors"
                                                 title="تعديل"
                                             >
                                                 <Edit2 className="w-4 h-4" />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => handleDelete(product)}
-                                                className="p-1.5 rounded-lg hover:bg-[#FAF9F6] text-[#7C7870] hover:text-[#C0392B] transition-colors"
+                                                className="p-1 rounded-lg hover:bg-[#FAF9F6] text-[#7C7870] hover:text-[#C0392B] transition-colors"
                                                 title="حذف"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -432,7 +456,7 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                             ))}
                             {loadedProducts.length === 0 && (
                                 <tr>
-                                    <td colSpan="5" className="px-6 py-12 text-center text-sm font-semibold text-[#9A978F]">
+                                    <td colSpan={showCostPrice ? 8 : 7} className="px-6 py-10 text-center text-sm font-semibold text-[#9A978F]">
                                         لم يتم العثور على أي منتج مطابق للبحث
                                     </td>
                                 </tr>
@@ -443,8 +467,8 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
 
             {/* Infinite Scroll Loader Target */}
             {nextPage && (
-                <div ref={loadMoreRef} className="flex justify-center items-center py-8">
-                    <div className="w-6 h-6 border-2 border-[#2E5A44] border-t-transparent rounded-full animate-spin"></div>
+                <div ref={loadMoreRef} className="flex justify-center items-center py-4">
+                    <div className="w-5 h-5 border-2 border-[#2E5A44] border-t-transparent rounded-full animate-spin"></div>
                 </div>
             )}
 
@@ -843,6 +867,14 @@ export default function ProductsIndex({ products = { data: [], current_page: 1, 
                         </form>
                     </div>
                 </div>
+            )}
+
+            {/* Supplier Delivery History Modal */}
+            {historyProduct && (
+                <SupplierHistoryModal
+                    product={historyProduct}
+                    onClose={() => setHistoryProduct(null)}
+                />
             )}
 
             <ConfirmDialog

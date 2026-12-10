@@ -35,7 +35,9 @@ export default function AppLayout({ children, title, subtitle, leftScroll = fals
                 />
                 <main
                     id={leftScroll ? 'products-scroll-container' : undefined}
-                    className={`p-4 sm:p-6 lg:p-8 ${leftScroll ? 'flex-1 min-h-0 overflow-y-auto normal-rtl-scroll' : ''}`}
+                    className={leftScroll
+                        ? 'px-4 py-3 sm:px-6 lg:px-8 flex-1 min-h-0 overflow-y-auto normal-rtl-scroll'
+                        : 'p-4 sm:p-6 lg:p-8'}
                 >
                     {children}
                 </main>

@@ -51,6 +51,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/products', [ProductsController::class, 'store'])->name('products.store');
     Route::post('/products/import', [ProductsController::class, 'import'])->name('products.import');
     Route::post('/products/export', [ProductsController::class, 'export'])->name('products.export');
+    Route::get('/products/{product}/suppliers-history', [ProductsController::class, 'suppliersHistory'])->name('products.suppliers-history');
     Route::put('/products/{product}', [ProductsController::class, 'update'])->name('products.update');
     Route::delete('/products/{product}', [ProductsController::class, 'destroy'])->name('products.destroy');
     Route::get('/products/filter', [ProductsController::class, 'filter'])->name('products.filter');
@@ -101,6 +102,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/suppliers/received-orders/cancel-edit', [SuppliersController::class, 'cancelEditReceivedOrder'])->name('suppliers.received-orders.cancel-edit');
     Route::get('/suppliers/received-orders/{id}/edit', [SuppliersController::class, 'editReceivedOrder'])->name('suppliers.received-orders.edit');
     Route::put('/suppliers/received-orders/{id}', [SuppliersController::class, 'updateReceivedOrder'])->name('suppliers.received-orders.update');
+
+    Route::get('/suppliers-orders', [SuppliersController::class, 'allReceivedOrdersIndex'])->name('suppliers.all-orders');
+    Route::get('/suppliers-orders/{id}', [SuppliersController::class, 'showReceivedOrder'])->name('suppliers.received-orders.show');
+    Route::delete('/suppliers-orders/{id}', [SuppliersController::class, 'destroyReceivedOrder'])->name('suppliers.received-orders.destroy');
 
     Route::get('/suppliers-accounts', [SuppliersController::class, 'accountsIndex'])->name('suppliers.accounts');
     Route::get('/suppliers/{supplier}/account', [SuppliersController::class, 'accountDetails'])->name('suppliers.account');
